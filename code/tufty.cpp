@@ -144,6 +144,96 @@ GetTileSideForZoomLevel_M(s32 ZoomLevel)
     return Result;
 }
 
+enum start_pos
+{
+    START_EAST,
+    START_NORTH_EAST,
+    START_NORTH,
+    START_NORTH_WEST,
+    START_WEST,
+    START_SOUTH_WEST,
+    START_SOUTH,
+    START_SOUTH_EAST,
+    START_CENTER,
+    START_RANDOM,
+};
+
+static v2
+GetStartPos(start_pos StartPos)
+{
+    v2 Result = {};
+
+    f32 Edge_X = (f32)METERS_IN_WORLD_X;
+    f32 Edge_Y = (f32)METERS_IN_WORLD_Y;
+    f32 Center_X = (f32)METERS_IN_WORLD_X * 0.5f;
+    f32 Center_Y = (f32)METERS_IN_WORLD_Y * 0.5f;
+    f32 EdgeOffset_X = 23.0f;
+    f32 EdgeOffset_Y = 13.0f;
+
+    switch (StartPos)
+    {
+        case START_EAST:
+        {
+            Result.X = Edge_X - EdgeOffset_X;
+            Result.Y = Center_Y;
+        } break;
+
+        case START_NORTH_EAST:
+        {
+            Result.X = Edge_X - EdgeOffset_X;
+            Result.Y = EdgeOffset_Y;
+        } break;
+        
+        case START_NORTH:
+        {
+            Result.X = Center_X;
+            Result.Y = EdgeOffset_Y;
+        } break;
+
+        case START_NORTH_WEST:
+        {
+            Result.X = EdgeOffset_X;
+            Result.Y = EdgeOffset_Y;
+        } break;
+
+        case START_WEST:
+        {
+            Result.X = EdgeOffset_X;
+            Result.Y = Center_Y;
+        } break;
+
+        case START_SOUTH_WEST:
+        {
+            Result.X = EdgeOffset_X;
+            Result.Y = Edge_Y - EdgeOffset_Y;
+        } break;
+
+        case START_SOUTH:
+        {
+            Result.X = Center_X;
+            Result.Y = Edge_Y - EdgeOffset_Y;
+        } break;
+
+        case START_SOUTH_EAST:
+        {
+            Result.X = Edge_X - EdgeOffset_X;
+            Result.Y = Edge_Y - EdgeOffset_Y;
+        } break;
+
+        case START_CENTER:
+        {
+            Result.X = METERS_IN_WORLD_X * 0.5f;
+            Result.Y = METERS_IN_WORLD_Y * 0.5f;
+        } break;
+
+        default:
+        {
+            assert(!"Passed invalid start_pos enum");
+        }
+    }
+    return Result;
+}
+
 // Resolution of backbuffer or framebuffer is 1920 x 1080
 
 // #define GAME_UPDATE_AND_RENDER(name) void name(game_memory *Memory, game_input *Input, game_offscreen_buffer *Buffer)
@@ -265,11 +355,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         }
         ActuallyLoadBitmap(pGameState->pBagel);
 
-        // if (Cam.X < 21.0f || Cam.X >= METERS_IN_WORLD_X - 21.0f ||
-        //     Cam.Y < 11.8125f || Cam.Y >= METERS_IN_WORLD_Y - 11.8125f) {
-        f32 MaxX = METERS_IN_WORLD_X;
-        f32 MaxY = METERS_IN_WORLD_Y;
-        pPlayer->Pos = v2{(f32)23.0f, (f32)13.0f};
+        pPlayer->Pos = GetStartPos(START_CENTER);
         pGameState->CameraPos = pPlayer->Pos;
         
         Memory->IsInitialized = true;
@@ -446,17 +532,36 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
             v2 TileCoords = {(f32)XTileCoord, (f32)YTileCoord};
             int Tile1D = Get1DTileCoordFrom2DCoord(TILES_IN_WORLD_X, TileCoords);
             s32 TileValue = GetTileValueFrom1DCoord(pTileMap->TileValues, Tile1D);
+            f32 DestYMin = (f32)MinusYDrawOffsetInt + Y * TileSidePx;
+            f32 DestXMin = (f32)MinusXDrawOffsetInt + X * TileSidePx;
+            v2 DestMin = {DestXMin, DestYMin};
+            v2 DestMax = DestMin + v2{TileSidePx, TileSidePx};
             if (TileValue > 0) {
                 meta_bitmap *pMetaBmp = pTileMap->TileTypes.Get(TileValue);
                 bitmap *pToDraw = &pMetaBmp->Bitmap;
-                f32 DestYMin = (f32)MinusYDrawOffsetInt + Y * TileSidePx;
-                f32 DestXMin = (f32)MinusXDrawOffsetInt + X * TileSidePx;
-                v2 DestMin = {DestXMin, DestYMin};
-                v2 DestMax = DestMin + v2{TileSidePx, TileSidePx};
                 ScaleAndBlitBitmap(&WrappedOsFramebuf, DestMin, DestMax, pToDraw);
+            }
+            // Draw world boundaries
+            f32 LineThickness = 20.0f;
+            // East
+            if (XTileCoord == TILES_IN_WORLD_X - 1) {
+                DrawSimpleRect(&WrappedOsFramebuf, v2{DestMax.X - LineThickness, DestMin.Y}, v2{DestMax.X, DestMax.Y}, 1.0f, 1.0f, 1.0f, 1.0f);
+            }
+            // North
+            if (YTileCoord == 0) {
+                DrawSimpleRect(&WrappedOsFramebuf, v2{DestMin.X, DestMin.Y}, v2{DestMax.X + DestMin.Y + LineThickness}, 1.0f, 1.0f, 1.0f, 1.0f);
+            }
+            // West
+            if (XTileCoord == 0) {
+                DrawSimpleRect(&WrappedOsFramebuf, v2{DestMin.X, DestMin.Y}, v2{DestMin.X + LineThickness, DestMax.Y}, 1.0f, 1.0f, 1.0f, 1.0f);
+            }
+            // South
+            if (YTileCoord == TILES_IN_WORLD_Y - 1) {
+                DrawSimpleRect(&WrappedOsFramebuf, v2{DestMin.X, DestMax.Y - LineThickness}, v2{DestMax.X, DestMax.Y}, 1.0f, 1.0f, 1.0f, 1.0f);
             }
         }
     }
+
 
     if (pGameState->EditorState.WhichEditor == TILE)
     {
@@ -508,7 +613,8 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
     DEBUGPrintFps(&WrappedOsFramebuf, Input->Fps, pTransArena);
     DEBUGPrintCameraCoords(&WrappedOsFramebuf, pGameState->CameraPos, pTransArena);
-
+    DEBUGPrintPlayerCoords(&WrappedOsFramebuf, pPlayer->Pos, pTransArena);
+    DEBUGPrintZoomLevel(&WrappedOsFramebuf, pGameState->ZoomLevel, pTransArena);
 }
 
 extern "C" GAME_GET_SOUND_SAMPLES(GameGetSoundSamples)

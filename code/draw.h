@@ -186,8 +186,24 @@ static void
 DEBUGPrintCameraCoords(bitmap *pDestBitmap, v2 CameraPos, arena *pDebugTextArena)
 {
     char Temp[512];
-    snprintf(Temp, sizeof(Temp), "Camera X = %f\nCamera Y = %f", CameraPos.X, CameraPos.Y);
-    DEBUGDrawText(pDestBitmap, (pDestBitmap->Width * 0.1f), 30, Temp, pDebugTextArena, color{0.9f, 0.2f, 0.5f, 1.0f});
+    snprintf(Temp, sizeof(Temp), "Camera X = %.2f\nCamera Y = %.2f", CameraPos.X, CameraPos.Y);
+    DEBUGDrawText(pDestBitmap, (pDestBitmap->Width * 0.01f), 20, Temp, pDebugTextArena, color{0.9f, 0.2f, 0.5f, 1.0f});
+}
+
+static void
+DEBUGPrintPlayerCoords(bitmap *pDestBitmap, v2 PlayerPos, arena *pDebugTextArena)
+{
+    char Temp[512];
+    snprintf(Temp, sizeof(Temp), "Player X = %.2f\nPlayer Y = %.2f", PlayerPos.X, PlayerPos.Y);
+    DEBUGDrawText(pDestBitmap, (pDestBitmap->Width * 0.01f), 110, Temp, pDebugTextArena, color{0.2f, 1.0f, 1.0f, 1.0f});
+}
+
+static void
+DEBUGPrintZoomLevel(bitmap *pDestBitmap, s32 ZoomLevel, arena *pDebugTextArena)
+{
+    char Temp[512];
+    snprintf(Temp, sizeof(Temp), "Zoom = %d", ZoomLevel);
+    DEBUGDrawText(pDestBitmap, (pDestBitmap->Width * 0.01f), 200, Temp, pDebugTextArena, color{0.9f, 0.9f, 0.5f, 1.0f});
 }
 
 static void
