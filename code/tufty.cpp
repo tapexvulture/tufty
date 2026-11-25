@@ -6,8 +6,6 @@
 #define PROFILER 1
 #include "prof.h"
 
-#define PLAYER_HEIGHT 64.0f
-#define PLAYER_WIDTH 64.0f
 #define MAX_ZOOM_STEPS_FROM_ZERO 2
 
 // DEBUG_PLATFORM_GET_FILE_SIZE(name) u32 name(char *Filename)
@@ -85,29 +83,6 @@ ShouldAllowPlayerMove(v2 Player)
     }
 }
 
-
-static b32
-ShouldAllowCameraMoveX(f32 X)
-{
-    if (X < 21.0f || X >= METERS_IN_WORLD_X - 21.0f) {
-            return false;
-    }
-    else {
-        return true;
-    }
-}
-
-static b32
-ShouldAllowCameraMoveY(f32 Y)
-{
-    if (Y < 11.8125f || Y >= METERS_IN_WORLD_Y - 11.8125f) {
-        return false;
-    }
-    else {
-        return true;
-    }
-}
-
 // static f32 
 // MetersToTileSpace(f32 Meters)
 // {
@@ -132,15 +107,6 @@ GetTileSideForZoomLevel_Px(s32 ZoomLevel)
 {
     assert(-2 <= ZoomLevel && 2 >= ZoomLevel);
     f32 Result = (f32)(16 << (ZoomLevel + 2));
-    return Result;
-}
-
-static f32
-GetTileSideForZoomLevel_M(s32 ZoomLevel)
-{
-    assert(-2 <= ZoomLevel && 2 >= ZoomLevel);
-    f32 Fraction = GetTileSideForZoomLevel_Px(ZoomLevel) / BASE_TILE_SIDE_PX;
-    f32 Result = Fraction * BASE_TILE_SIDE_M;
     return Result;
 }
 
@@ -233,6 +199,60 @@ GetStartPos(start_pos StartPos)
     }
     return Result;
 }
+
+static v2
+ComputeCameraWorldPositionPx(v2 PlayerPos, f32 TileSidePx)
+{
+    f32 RawCameraX = PlayerPos.X;
+    f32 XHalfScreenPx = RES_X * 0.5f;
+    f32 XCameraPosInWorldPx = RawCameraX * (TileSidePx / BASE_TILE_SIDE_M);
+    f32 WorldWidthPx = METERS_IN_WORLD_X * (TileSidePx / BASE_TILE_SIDE_M);
+    f32 DistFromLeftWallPx = XCameraPosInWorldPx;
+    f32 DistFromRightWallPx = WorldWidthPx - XCameraPosInWorldPx;
+    f32 OutOfBoundsLeftPx = fmaxf(0, XHalfScreenPx - DistFromLeftWallPx);
+    f32 OutOfBoundsRightPx = fmaxf(0, XHalfScreenPx - DistFromRightWallPx);
+    f32 XOffsetCameraFromWallPx = OutOfBoundsLeftPx - OutOfBoundsRightPx;
+
+    f32 RawCameraY = PlayerPos.Y;
+    f32 YHalfScreenPx = RES_Y * 0.5f;
+    f32 YCameraPosInWorldPx = RawCameraY * (TileSidePx / BASE_TILE_SIDE_M);
+    f32 WorldHeightPx = METERS_IN_WORLD_Y * (TileSidePx / BASE_TILE_SIDE_M);
+    f32 DistFromLeftWallPx = YCameraPosInWorldPx;
+    f32 DistFromRightWallPx = WorldHeightPx - YCameraPosInWorldPx;
+    f32 OutOfBoundsLeftPx = fmaxf(0, YHalfScreenPx - DistFromLeftWallPx);
+    f32 OutOfBoundsRightPx = fmaxf(0, YHalfScreenPx - DistFromRightWallPx);
+    f32 YOffsetCameraFromWallPx = OutOfBoundsLeftPx - OutOfBoundsRightPx;
+
+    v2 Result = {XCameraPosInWorldPx + XOffsetCameraFromWallPx, YCameraPosInWorldPx + YCameraOffsetFromWallPx};
+    return Result;
+}
+
+static v2
+ComputePlayerOffsetFromCamera(v2 PlayerPos, f32 TileSidePx)
+{
+    f32 XHalfScreenPx = RES_X * 0.5f;
+    f32 XPlayerPosInWorldPx = PlayerPos.X * (TileSidePx / BASE_TILE_SIDE_M);
+    f32 WorldWidthPx = METERS_IN_WORLD_X * (TileSidePx / BASE_TILE_SIDE_M);
+    f32 DistFromLeftWallPx = XPlayerPosInWorldPx;
+    f32 DistFromRightWallPx = WorldWidthPx - XPlayerPosInWorldPx;
+    f32 OutOfBoundsLeftPx = fmaxf(0, XHalfScreenPx - DistFromLeftWallPx);
+    f32 OutOfBoundsRightPx = fmaxf(0, XHalfScreenPx - DistFromRightWallPx);
+    f32 XPlayerOffsetFromCameraPx = OutOfBoundsRightPx - OutOfBoundsLeftPx;
+
+    f32 YHalfScreenPx = RES_Y * 0.5f;
+    f32 YPlayerPosInWorldPx = PlayerPos.Y * (TileSidePx / BASE_TILE_SIDE_M);
+    f32 WorldHeightPx = METERS_IN_WORLD_Y * (TileSidePx / BASE_TILE_SIDE_M);
+    f32 DistFromTopWallPx = YPlayerPosInWorldPx;
+    f32 DistFromBottomWallPx = WorldHeightPx - YPlayerPosInWorldPx;
+    f32 OutOfBoundsTopPx = fmaxf(0, YHalfScreenPx - DistFromTopWallPx);
+    f32 OutOfBoundsBottomPx = fmaxf(0, YHalfScreenPx - DistFromBottomWallPx);
+    f32 YPlayerOffsetFromCameraPx = OutOfBoundsBottomPx - OutOfBoundsTopPx;
+
+    v2 Result = v2{XHalfScreenPx + XPlayerOffsetFromCameraPx, YHalfScreenPx + YPlayerOffsetFromCameraPx};
+
+    return Result;
+}
+
 
 // Resolution of backbuffer or framebuffer is 1920 x 1080
 
@@ -355,7 +375,8 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         }
         ActuallyLoadBitmap(pGameState->pBagel);
 
-        pPlayer->Pos = GetStartPos(START_CENTER);
+        // @StartPos
+        pPlayer->Pos = GetStartPos(START_SOUTH_EAST);
         pGameState->CameraPos = pPlayer->Pos;
         
         Memory->IsInitialized = true;
@@ -400,35 +421,35 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         ControllerIdx < ArrayCount(Input->Controllers);
         ++ControllerIdx)
     {
-        game_controller_input *Controller = GetController(Input, ControllerIdx);
-        if (Controller->IsAnalog) {
+        game_controller_input *pController = GetController(Input, ControllerIdx);
+        if (pController->IsAnalog) {
 
         }
         else {
             v2 Acceleration = {};
-            if (Controller->MoveRight.EndedDown) {
+            if (pController->MoveRight.EndedDown) {
                 Acceleration.X += 1.0f;
                 pPlayer->IsFacing = EAST;
             }
-            if (Controller->MoveUp.EndedDown) {
+            if (pController->MoveUp.EndedDown) {
                 Acceleration.Y -= 1.0f;
                 pPlayer->IsFacing = NORTH;
             }
-            if (Controller->MoveLeft.EndedDown) {
+            if (pController->MoveLeft.EndedDown) {
                 Acceleration.X -= 1.0f;
                 pPlayer->IsFacing = WEST;
             }
-            if (Controller->MoveDown.EndedDown && !Input->DevKeys.Ctrl.EndedDown) {
+            if (pController->MoveDown.EndedDown && !Input->DevKeys.Ctrl.EndedDown) {
                 Acceleration.Y += 1.0f;
                 pPlayer->IsFacing = SOUTH;
             }
-            if (Controller->ZoomIn.EndedDown && 
-                Controller->ZoomIn.HalfTransitionCount == 1 && 
+            if (pController->ZoomIn.EndedDown && 
+                pController->ZoomIn.HalfTransitionCount == 1 && 
                 pGameState->ZoomLevel > (-1 * MAX_ZOOM_STEPS_FROM_ZERO)) {
                     pGameState->ZoomLevel -= 1;
             }
-            if (Controller->ZoomOut.EndedDown && 
-                Controller->ZoomOut.HalfTransitionCount == 1 && 
+            if (pController->ZoomOut.EndedDown && 
+                pController->ZoomOut.HalfTransitionCount == 1 && 
                 pGameState->ZoomLevel < MAX_ZOOM_STEPS_FROM_ZERO) {
                     pGameState->ZoomLevel += 1;
             }
@@ -438,6 +459,9 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
                 }
 
                 f32 PlayerSpeed = 30.0f;
+                if (pController->Back.EndedDown) {
+                    PlayerSpeed = 100.0f;
+                }
                 Acceleration *= PlayerSpeed;
                 Acceleration += -3.0f * pPlayer->Velo;
                 v2 TestPlayer = pPlayer->Pos + 
@@ -447,12 +471,6 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
                     pPlayer->Pos = TestPlayer;
                 }
                 pPlayer->Velo += Acceleration * Input->dtForFrame;
-
-                if (ShouldAllowCameraMoveX(pPlayer->Pos.X)) {
-                    pGameState->CameraPos.X = pPlayer->Pos.X;
-                }
-                if (ShouldAllowCameraMoveY(pPlayer->Pos.Y)) {
-                    pGameState->CameraPos.Y = pPlayer->Pos.Y;
                 }
             }
         }
@@ -496,26 +514,36 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     // Underlayer
     DrawSimpleRect_(&WrappedOsFramebuf, v2{0, 0}, v2{(f32)WrappedOsFramebuf.Width, (f32)WrappedOsFramebuf.Height}, 0.5f, 0.55f, 0.6f);
 
-    // Compute draw rectangle
-    v2 Camera = pGameState->CameraPos;
     f32 TileSidePx = GetTileSideForZoomLevel_Px(pGameState->ZoomLevel);
-    f32 TileSideM = GetTileSideForZoomLevel_M(pGameState->ZoomLevel);
 
     f32 XTilesToDrawFloat = RES_X / TileSidePx;
-    f32 XMetersToDraw = XTilesToDrawFloat * TileSideM;
+    f32 XMetersToDraw = XTilesToDrawFloat * BASE_TILE_SIDE_M;
     f32 CameraOffsetLeft = -(XMetersToDraw * 0.5f);
     f32 LeftmostMeterCoordinate = Camera.X + CameraOffsetLeft;
-    f32 LeftmostTileCoordinate = LeftmostMeterCoordinate / TileSideM;
+    f32 LeftmostTileCoordinate = LeftmostMeterCoordinate / BASE_TILE_SIDE_M;
+    f32 RightmostTileCoordinate = LeftmostTileCoordinate + XTilesToDrawFloat;
+    if (LeftmostTileCoordinate < 0) {
+        LeftmostTileCoordinate = 0;
+    }
+    if (RightmostTileCoordinate >= (TILES_IN_WORLD_X - 1)) {
+        XTilesToDrawFloat -= (RightmostTileCoordinate - (TILES_IN_WORLD_X - 1));
+    }
     s32 LeftmostTile = floorf(LeftmostTileCoordinate);
     f32 LeftmostTileOffset = LeftmostTileCoordinate - LeftmostTile;
     f32 XDrawOffsetFloat = LeftmostTileOffset * TileSidePx;
     s32 MinusXDrawOffsetInt = -1 * RoundF32ToS32(XDrawOffsetFloat);
 
     f32 YTilesToDrawFloat = RES_Y / TileSidePx;
-    f32 YMetersToDraw = YTilesToDrawFloat * TileSideM;
+    f32 YMetersToDraw = YTilesToDrawFloat * BASE_TILE_SIDE_M;
     f32 CameraOffsetUp = -(YMetersToDraw * 0.5f);
     f32 UpmostMeterCoordinate = Camera.Y + CameraOffsetUp;
-    f32 UpmostTileCoordinate = UpmostMeterCoordinate / TileSideM;
+    f32 UpmostTileCoordinate = UpmostMeterCoordinate / BASE_TILE_SIDE_M;
+    if (UpmostTileCoordinate < 0) {
+        UpmostTileCoordinate = 0;
+    }
+    if (UpmostTileCoordinate >= (TILES_IN_WORLD_Y - 1)) {
+        UpmostTileCoordinate = (TILES_IN_WORLD_Y - 1);
+    }
     s32 UpmostTile = floorf(UpmostTileCoordinate);
     f32 UpmostTileOffset = UpmostTileCoordinate - UpmostTile;
     f32 YDrawOffsetFloat = UpmostTileOffset * TileSidePx;
@@ -524,7 +552,12 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     s32 YTilesToDrawInt = (s32)ceilf(YTilesToDrawFloat + YDrawOffsetFloat);
     s32 XTilesToDrawInt = (s32)ceilf(XTilesToDrawFloat + XDrawOffsetFloat);
 
-    // Draw tiles
+    v2 PlayerTileCoords = v2{floorf(pPlayer->Pos.X / BASE_TILE_SIDE_M),
+                             floorf(pPlayer->Pos.Y / BASE_TILE_SIDE_M)};
+
+    
+
+    // @RenderTiles
     for (int Y = 0; Y < YTilesToDrawInt; ++Y) {
         int YTileCoord = UpmostTile + Y;
         for (int X = 0; X < XTilesToDrawInt; ++X) {
@@ -541,6 +574,10 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
                 bitmap *pToDraw = &pMetaBmp->Bitmap;
                 ScaleAndBlitBitmap(&WrappedOsFramebuf, DestMin, DestMax, pToDraw);
             }
+            if ((s32)PlayerTileCoords.X == XTileCoord && (s32)PlayerTileCoords.Y == YTileCoord) {
+                DrawSpecialRect(&WrappedOsFramebuf, DestMin, DestMax, color{1, 1, 1, 0.5f}, color{0, 0, 0, 0});
+            }
+
             // Draw world boundaries
             f32 LineThickness = 20.0f;
             // East
@@ -574,22 +611,18 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     }
     else
     {
+        // @RenderPlayer
         UpdatePlayerAnimationCel(pPlayer, Input->dtForFrame);
         bitmap *pToDraw = GetPlayerAnimationCelForThisFrame(pPlayer);
-        
-        // 10 - 7 = 3. Starting from 7, you have to go 3 to get to 10.
-        // Player - Camera: Starting from Camera, you have to go this far to get to player.
-        f32 FromCameraToPlayerX = pPlayer->Pos.X - pGameState->CameraPos.X;
-        f32 PlayerScreenCenterOffsetX = (RES_X * 0.5f) + FromCameraToPlayerX * (64.0f / 1.4f);
 
-        f32 FromCameraToPlayerY = pPlayer->Pos.Y - pGameState->CameraPos.Y;
-        f32 PlayerScreenCenterOffsetY = (RES_Y * 0.5f) + FromCameraToPlayerY * (64.0f / 1.4f);
+        v2 PlayerOffsetFromCamera = ComputePlayerOffsetFromCamera(pPlayer->Pos, TileSidePx);
 
-        f32 PlayerMinX = PlayerScreenCenterOffsetX - PLAYER_WIDTH * 0.5f;
-        f32 PlayerMaxX = PlayerMinX + PLAYER_WIDTH;
+        // For now player dimensions and tile dimensions are the same size
+        f32 PlayerMinX = PlayerOffsetFromCamera.X - TileSidePx * 0.5f;
+        f32 PlayerMinY = PlayerOffsetFromCamera.Y - TileSidePx;
 
-        f32 PlayerMinY = PlayerScreenCenterOffsetY - PLAYER_HEIGHT;
-        f32 PlayerMaxY = PlayerMinY + PLAYER_HEIGHT;
+        f32 PlayerMaxX = PlayerMinX + TileSidePx;
+        f32 PlayerMaxY = PlayerMinY + TileSidePx;
 
         v2 PlayerMin = {PlayerMinX, PlayerMinY};
         v2 PlayerMax = {PlayerMaxX, PlayerMaxY};
@@ -614,6 +647,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     DEBUGPrintFps(&WrappedOsFramebuf, Input->Fps, pTransArena);
     DEBUGPrintCameraCoords(&WrappedOsFramebuf, pGameState->CameraPos, pTransArena);
     DEBUGPrintPlayerCoords(&WrappedOsFramebuf, pPlayer->Pos, pTransArena);
+    DEBUGPrintPlayerTileCoords(&WrappedOsFramebuf, PlayerTileCoords, pTransArena);
     DEBUGPrintZoomLevel(&WrappedOsFramebuf, pGameState->ZoomLevel, pTransArena);
 }
 
