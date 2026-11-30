@@ -713,11 +713,8 @@ struct game_state
     editor_state EditorState;
     tile_map TileMap;
     player Player;
-    v2 CameraPos;
     s32 ZoomLevel;
 };
-
-
 
 static b32
 IsInRect(v2 Point, v2 RectMin, v2 RectMax)

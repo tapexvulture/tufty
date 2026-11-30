@@ -183,14 +183,6 @@ DEBUGDrawText(bitmap *pDestBitmap,
 }
 
 static void
-DEBUGPrintCameraCoords(bitmap *pDestBitmap, v2 CameraPos, arena *pDebugTextArena)
-{
-    char Temp[512];
-    snprintf(Temp, sizeof(Temp), "Camera X = %.2f\nCamera Y = %.2f", CameraPos.X, CameraPos.Y);
-    DEBUGDrawText(pDestBitmap, (pDestBitmap->Width * 0.01f), 20, Temp, pDebugTextArena, color{0.9f, 0.2f, 0.5f, 1.0f});
-}
-
-static void
 DEBUGPrintPlayerCoords(bitmap *pDestBitmap, v2 PlayerPos, arena *pDebugTextArena)
 {
     char Temp[512];
@@ -199,10 +191,10 @@ DEBUGPrintPlayerCoords(bitmap *pDestBitmap, v2 PlayerPos, arena *pDebugTextArena
 }
 
 static void
-DEBUGPrintPlayerTileCoords(bitmap *pDestBitmap, v2 PlayerTileCoords, arena *pDebugTextArena)
+DEBUGPrintCameraCoords(bitmap *pDestBitmap, v2 CameraPos, arena *pDebugTextArena)
 {
     char Temp[512];
-    snprintf(Temp, sizeof(Temp), "Player Tile X = %d\nPlayer Tile Y = %d", (s32)PlayerTileCoords.X, (s32)PlayerTileCoords.Y);
+    snprintf(Temp, sizeof(Temp), "Camera X = %.2f\nCamera Y = %.2f", CameraPos.X, CameraPos.Y);
     DEBUGDrawText(pDestBitmap, (pDestBitmap->Width * 0.01f), 200, Temp, pDebugTextArena, color{0.6f, 0.9f, 0.2f, 1.0f});
 }
 
