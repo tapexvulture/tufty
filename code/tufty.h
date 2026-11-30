@@ -31,6 +31,17 @@ operator+(v2 A, v2 B)
 }
 
 v2
+operator-(v2 Vector)
+{
+    v2 Result;
+
+    Result.X = -Vector.X;
+    Result.Y = -Vector.Y;
+
+    return Result;
+}
+
+v2
 operator-(v2 A, v2 B)
 {
     v2 Result;
@@ -46,8 +57,8 @@ operator*(int Scalar, v2 Vector)
 {
     v2 Result;
 
-    Result.X = Scalar * Vector.X;
-    Result.Y = Scalar * Vector.Y;
+    Result.X = (f32)Scalar * Vector.X;
+    Result.Y = (f32)Scalar * Vector.Y;
 
     return Result;
 }
@@ -57,8 +68,8 @@ operator*(v2 Vector, int Scalar)
 {
     v2 Result;
 
-    Result.X = Scalar * Vector.X;
-    Result.Y = Scalar * Vector.Y;
+    Result.X = (f32)Scalar * Vector.X;
+    Result.Y = (f32)Scalar * Vector.Y;
 
     return Result;
 }
@@ -66,8 +77,8 @@ operator*(v2 Vector, int Scalar)
 v2 &
 operator*=(v2 &Vector, int Scalar)
 {
-    Vector.X = Vector.X * Scalar;
-    Vector.Y = Vector.Y * Scalar;
+    Vector.X = Vector.X * (f32)Scalar;
+    Vector.Y = Vector.Y * (f32)Scalar;
 
     return Vector;
 }
@@ -104,37 +115,6 @@ operator*=(v2 &Vector, f32 Scalar)
 }
 
 v2
-operator*(f64 Scalar, v2 Vector)
-{
-    v2 Result;
-
-    Result.X = Scalar * Vector.X;
-    Result.Y = Scalar * Vector.Y;
-
-    return Result;
-}
-
-v2
-operator*(v2 Vector, f64 Scalar)
-{
-    v2 Result;
-
-    Result.X = Scalar * Vector.X;
-    Result.Y = Scalar * Vector.Y;
-
-    return Result;
-}
-
-v2 &
-operator*=(v2 &Vector, f64 Scalar)
-{
-    Vector.X = Vector.X * Scalar;
-    Vector.Y = Vector.Y * Scalar;
-
-    return Vector;
-}
-
-v2
 operator+=(v2 &A, v2 B)
 {
     A = A + B;
@@ -162,14 +142,14 @@ operator==(v2 A, v2 B)
 #define MAX_ANIMATIONS_PER_FACING 10
 #define NIL 0
 
-#define BASE_TILE_SIDE_M 1.4f
-#define BASE_TILE_SIDE_PX 64.0f
-#define TILES_IN_WORLD_Y 221 
-#define TILES_IN_WORLD_X 393
-#define TILES_IN_WORLD (TILES_IN_WORLD_Y * TILES_IN_WORLD_X)
-#define TILES_IN_WORLD_NUM_BYTES (TILES_IN_WORLD * sizeof(s32))
-#define METERS_IN_WORLD_Y (BASE_TILE_SIDE_M * TILES_IN_WORLD_Y)
-#define METERS_IN_WORLD_X (BASE_TILE_SIDE_M * TILES_IN_WORLD_X)
+static const f32 gBaseTileSideM = 1.4f;
+static const f32 gBaseTileSidePx = 64.0f;
+static const f32 gTilesInWorldY = 221.0f;
+static const f32 gTilesInWorldX = 393.0f;
+static const f32 gTotalTilesInWorld = gTilesInWorldY * gTilesInWorldX;
+static const f32 gTilesInWorldNumBytes = gTotalTilesInWorld * sizeof(s32);
+static const f32 gMetersInWorldY = gBaseTileSideM * gTilesInWorldY;
+static const f32 gMetersInWorldX = gBaseTileSideM * gTilesInWorldX;
 
 // Platform services
 static debug_platform_get_file_size *GetFileSize;

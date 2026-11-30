@@ -57,8 +57,8 @@ SaveProject(tile_map *pTileMap, player *pPlayer, arena *pTransArena)
 
     // Tile values
     pHeader->TileValuesOffset = pOutfileArena->Used;
-    s32 *TileValuesInOutfile = PushPackedArray(pOutfileArena, s32, TILES_IN_WORLD);
-    memcpy(TileValuesInOutfile, pTileMap->TileValues, TILES_IN_WORLD_NUM_BYTES);
+    s32 *TileValuesInOutfile = PushPackedArray(pOutfileArena, s32, gTotalTilesInWorld);
+    memcpy(TileValuesInOutfile, pTileMap->TileValues, gTilesInWorldNumBytes);
 
     // Write file
     mem_idx NumBytesToWrite = pOutfileArena->Used;
@@ -117,7 +117,7 @@ LoadProject(player *pPlayer, tile_map *pTileMap, arena *pTransArena)
 
     // Tile values
     memcpy(pTileMap->TileValues, pLoadedDataStart + pHeader->TileValuesOffset, 
-           GetByteCountForTypedArray(s32, TILES_IN_WORLD_Y * TILES_IN_WORLD_X));
+           GetByteCountForTypedArray(s32, gTilesInWorldY * gTilesInWorldX));
 
     LoadTileBitmapsDir(pTileMap, pTransArena);
 
