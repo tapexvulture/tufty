@@ -181,6 +181,21 @@ GetStartPos(start_pos StartPos)
     return Result;
 }
 
+// waste
+static void
+DrawDebugText(debug_strings *pDebugStrings)
+{
+    int Height = 0;
+    for (int Slot = 1; Slot < pDebugStrings->NextEmptySlot; ++Slot) {
+        string String = pDebugStrings->Get(Slot);
+        char Temp[STRING_LEN];
+        assert(String.Len < STRING_LEN);
+        memcpy(Temp, String.Data, String.Len);
+        Temp[String.Len+1] = NULL;
+        Height += stb_easy_font_height(Temp);
+    }
+}
+
 // Resolution of backbuffer or framebuffer is 1920 x 1080
 
 // #define GAME_UPDATE_AND_RENDER(name) void name(game_memory *Memory, game_input *Input, game_offscreen_buffer *Buffer)
@@ -307,9 +322,9 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
 // DEBUG TEXT
         int MaxDebugStrings = 100;
-        pGameState->EditorState.DebugStrings.Strings = PushArray(pWorldArena, string, MaxDebugStrings);
+        pGameState->EditorState.DebugStrings.pStrings = PushArray(pWorldArena, string, MaxDebugStrings);
         pGameState->EditorState.DebugStrings.Capacity = MaxDebugStrings;
-        pGameState->EditorState.DebugStrings.NextEmptySlot = 1;
+        pGameState->EditorState.DebugStrings.Clear();
         
         Memory->IsInitialized = true;
     }
@@ -534,11 +549,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
     debug_strings *pDebugStrings = &pGameState->EditorState.DebugStrings;
     pDebugStrings->Push(pTransArena, "PlayerX = %.2f\nPlayer Y = %.2f", pPlayer->Pos.X, pPlayer->Pos.Y);
-
-    DEBUGPrintFps(&WrappedOsFramebuf, Input->Fps, pTransArena);
-    DEBUGPrintPlayerCoords(&WrappedOsFramebuf, pPlayer->Pos, pTransArena);
-    DEBUGPrintCameraCoords(&WrappedOsFramebuf, CameraPosInWorldPx, pTransArena);
-    DEBUGPrintZoomLevel(&WrappedOsFramebuf, pGameState->ZoomLevel, pTransArena);
+    DrawDebugText(pDebugStrings);
 }
 
 extern "C" GAME_GET_SOUND_SAMPLES(GameGetSoundSamples)

@@ -686,7 +686,7 @@ struct string
 struct debug_strings
 {
     int Capacity;
-    string *Strings;
+    string *pStrings;
     int NextEmptySlot;
 
     void
@@ -712,18 +712,28 @@ struct debug_strings
             assert(BytesWritten > 0);
             assert(BytesWritten < STRING_LEN);
 
-            Strings[Slot] = {};
-            Strings[Slot].Len = BytesWritten - 1;
-            Strings[Slot].Data = PushArray(pArena, char, Strings[Slot].Len);
-            memcpy(Strings[Slot].Data, Temp, Strings[Slot].Len);
+            pStrings[Slot] = {};
+            pStrings[Slot].Len = BytesWritten - 1;
+            pStrings[Slot].Data = PushArray(pArena, char, pStrings[Slot].Len);
+            memcpy(pStrings[Slot].Data, Temp, pStrings[Slot].Len);
             return(Slot);
         }
         else {
             return 0;
         }
     }
-};
 
+    string
+    Get(int Slot) 
+    {
+        if (Slot > 0 && Slot < Capacity) {
+            return pStrings[Slot];
+        }
+        else {
+            return pStrings[0];
+        }
+    }
+};
 
 struct editor_state
 {
