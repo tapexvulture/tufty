@@ -68,7 +68,8 @@ LoadAnimation(arr_animation *pAnimationArray, const char *pFilepath)
         pBitmap->BytesPerPixel = BytesPerPixel;
         pBitmap->Pitch = pBitmap->Width * pBitmap->BytesPerPixel;
 
-        mem_idx NumBytesForPixels = pBitmap->Width * pBitmap->Height * BytesPerPixel;
+        assert(pBitmap->Height > 0);
+        mem_idx NumBytesForPixels = (mem_idx)(pBitmap->Width * pBitmap->Height * BytesPerPixel);
         pBitmap->Pixels = PushArray(pAnimationArray->pContainingArena, u8, NumBytesForPixels);
         memcpy(pBitmap->Pixels, pAsepriteCel->pixels, NumBytesForPixels);
         for (int Y = 0; Y < pBitmap->Height; ++Y) {
@@ -121,8 +122,8 @@ UpdatePlayerAnimationCel(player *pPlayer, f32 dtForFrame)
         pState->MsInCurrCel += dtForFrameMs;
         animation *pCurrAnimation = GetAnimation(pAnimArray, pState->CurrAnimationIdx);
         assert(IsAnimationSlotEmpty(pCurrAnimation) == false);
-        if (pState->MsInCurrCel > pCurrAnimation->MsForCels[pState->CurrCelIdx]) {
-            pState->MsInCurrCel -= pCurrAnimation->MsForCels[pState->CurrCelIdx];
+        if (pState->MsInCurrCel > (f32)pCurrAnimation->MsForCels[pState->CurrCelIdx]) {
+            pState->MsInCurrCel -= (f32)pCurrAnimation->MsForCels[pState->CurrCelIdx];
 
             int CelsInThisAnimation = 0;
             for (int NthCel = 1; NthCel <= MAX_ANIMATION_CELS; ++NthCel) {

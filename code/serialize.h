@@ -45,7 +45,7 @@ SaveProject(tile_map *pTileMap, player *pPlayer, arena *pTransArena)
     // Tile type filepaths
     pHeader->TileTypeFilepathsOffset = pOutfileArena->Used;
     arr_meta_bitmap *pTypes = &pTileMap->TileTypes;
-    for (int Slot = 0; Slot < pTypes->Len; ++Slot) {
+    for (int Slot = 0; Slot < pTypes->Capacity; ++Slot) {
         meta_bitmap *pIt = pTypes->Get(Slot);
         if (pIt->IsEmpty() == false) {
             mem_idx FilepathLen = strlen(pIt->Filepath);

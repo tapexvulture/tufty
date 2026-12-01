@@ -9,7 +9,7 @@ WriteFacingBitmapsDirpathToBuffer(player *pPlayer, facing_bitmaps *pFacingBitmap
     //      facing it is. e.g., East is the first element in the array, so calling
     //      this with the east facing array will produce a FacingIdx of 0, which
     //      will select "east" in the char *Facings array below
-    mem_idx FacingIdx = pFacingBitmaps - pPlayer->FacingBitmaps;
+    mem_idx FacingIdx = (mem_idx)pFacingBitmaps - (mem_idx)pPlayer->FacingBitmaps;
 
     char *Facings[] = {"east", "north", "west", "south"};
     snprintf(Buffer, STRING_LEN, "player/%s", Facings[FacingIdx]);
@@ -57,8 +57,8 @@ ActuallyLoadBitmap(meta_bitmap *pIt)
     ReadFileInto(pIt->Filepath, (u32)pIt->Bitmap.Buffer.Size, pIt->Bitmap.Buffer.Data);
     bitmap *pBmp = &pIt->Bitmap;
     ParseBitmapHeader_(pBmp);
-    for (int Y = 0; Y < pBmp->Height * 0.5f; ++Y) {
-        for (int X = 0; X < pBmp->Width; ++X) {
+    for (int Y = 0; Y < (int)((f32)pBmp->Height * 0.5f); ++Y) {
+        for (int X = 0; X < (int)pBmp->Width; ++X) {
             u32 *Higher = (u32 *)(pBmp->Pixels + Y * pBmp->Pitch + X * BPP);
             u32 *Lower = (u32 *)(pBmp->Pixels + ((pBmp->Height - 1) * pBmp->Pitch - (Y * pBmp->Pitch)) + X * BPP);
             XorSwapU32(Higher, Lower);
@@ -122,7 +122,7 @@ MakeOsFilepathsList(arena *pTransArena, buffer OsFilenames, int NumFilesFound, c
     //      which is the path we constructed by appending the filename the OS gave us onto the end of a path,
     //      e.g., "tiles/flower.bmp": tiles is the dirname, flower is the filename, tiles/flower.bmp is a filepath
 
-    found_filepath *pFoundFilepaths = PushArray(pTransArena, found_filepath, NumFilesFound);
+    found_filepath *pFoundFilepaths = PushArray(pTransArena, found_filepath, (size_t)NumFilesFound);
     char *pOsFilenamesCursor = (char *)OsFilenames.Data;
     found_filepath *pFoundFilepathsCursor = pFoundFilepaths;
     for (int NthOsFilename = 0;
@@ -221,7 +221,7 @@ LoadTileBitmapsDir(tile_map *pTileMap, arena *pTransArena)
     found_filepath *pOsFilepaths = MakeOsFilepathsList(pTransArena, OsFilenames, NumFilesFound, "tiles");
     pTileTypes->UpdateBitmapList(pOsFilepaths, NumFilesFound);
 
-    for (int Slot = 0; Slot < pTileTypes->Len; ++Slot) {
+    for (int Slot = 0; Slot < pTileTypes->Capacity; ++Slot) {
         meta_bitmap *pIt = pTileTypes->Get(Slot);
         if (pIt->IsPresent()) {
             ActuallyLoadBitmap(pIt);
@@ -261,7 +261,7 @@ LoadPlayerBitmapsDir(player *pPlayer, facing_bitmaps *pFacingBitmaps, arena *pTr
     found_filepath *pOsFilepaths = MakeOsFilepathsList(pTransArena, OsFilenames, NumFilesFound, FacingDirpath);
     pMetaBitmaps->UpdateBitmapList(pOsFilepaths, NumFilesFound);
 
-    for (int Slot = 0; Slot < pMetaBitmaps->Len; ++Slot) {
+    for (int Slot = 0; Slot < pMetaBitmaps->Capacity; ++Slot) {
         meta_bitmap *pIt = pMetaBitmaps->Get(Slot);
         if (pIt->IsPresent()) {
             ActuallyLoadBitmap(pIt);
@@ -323,13 +323,13 @@ ScaleAndBlitBitmap(bitmap *pDestBitmap, v2 Min, v2 Max, bitmap *pSrcBitmap)
             f32 Alpha = ((f32)SrcPixel[3]) / 255.0f;
 
             //Blue
-            DestPixel[0] = LerpS32(DestPixel[0], SrcPixel[0], Alpha);
+            DestPixel[0] = (u8)LerpS32(DestPixel[0], SrcPixel[0], Alpha);
 
             // Green
-            DestPixel[1] = LerpS32(DestPixel[1], SrcPixel[1], Alpha);
+            DestPixel[1] = (u8)LerpS32(DestPixel[1], SrcPixel[1], Alpha);
 
             // Red
-            DestPixel[2] = LerpS32(DestPixel[2], SrcPixel[2], Alpha);
+            DestPixel[2] = (u8)LerpS32(DestPixel[2], SrcPixel[2], Alpha);
 
             DestPixel += sizeof(u32);   
         }
@@ -389,13 +389,13 @@ ScaleAndBlitCel(bitmap *pDestBitmap, v2 Min, v2 Max, bitmap *pSrcBitmap)
             f32 Alpha = ((f32)SrcPixel[3]) / 255.0f;
 
             //Blue
-            pDestPixel[0] = LerpS32(pDestPixel[0], SrcPixel[0], Alpha);
+            pDestPixel[0] = (u8)LerpS32(pDestPixel[0], SrcPixel[0], Alpha);
 
             // Green
-            pDestPixel[1] = LerpS32(pDestPixel[1], SrcPixel[1], Alpha);
+            pDestPixel[1] = (u8)LerpS32(pDestPixel[1], SrcPixel[1], Alpha);
 
             // Red
-            pDestPixel[2] = LerpS32(pDestPixel[2], SrcPixel[2], Alpha);
+            pDestPixel[2] = (u8)LerpS32(pDestPixel[2], SrcPixel[2], Alpha);
 
             pDestPixel += sizeof(u32);   
         }

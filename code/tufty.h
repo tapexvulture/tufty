@@ -2,6 +2,7 @@
 
 #if TUFTY_INTERNAL
 #include <stdio.h>
+#include <stdarg.h>
 #endif
 #include "tufty_platform.h"
 #include <math.h>
@@ -144,10 +145,10 @@ operator==(v2 A, v2 B)
 
 static const f32 gBaseTileSideM = 1.4f;
 static const f32 gBaseTileSidePx = 64.0f;
-static const f32 gTilesInWorldY = 221.0f;
-static const f32 gTilesInWorldX = 393.0f;
-static const f32 gTotalTilesInWorld = gTilesInWorldY * gTilesInWorldX;
-static const f32 gTilesInWorldNumBytes = gTotalTilesInWorld * sizeof(s32);
+static const s32 gTilesInWorldY = 221.0f;
+static const s32 gTilesInWorldX = 393.0f;
+static const mem_idx gTotalTilesInWorld = (mem_idx)(gTilesInWorldY * gTilesInWorldX);
+static const mem_idx gTilesInWorldNumBytes = gTotalTilesInWorld * sizeof(s32);
 static const f32 gMetersInWorldY = gBaseTileSideM * gTilesInWorldY;
 static const f32 gMetersInWorldX = gBaseTileSideM * gTilesInWorldX;
 
@@ -364,7 +365,7 @@ DoFilepathsMatch(char *A, char *B) {
 
 struct arr_meta_bitmap
 {
-    int Len; // This is the max number of values it can hold, not the current number it's holding
+    int Capacity; // This is the max number of values it can hold, not the current number it's holding
     meta_bitmap *Data;
     int NextEmptySlot;
     arena PixelsArena;
@@ -373,7 +374,7 @@ struct arr_meta_bitmap
     Add(char *AddFilepath)
     {
         int Slot = 0;
-        if(NextEmptySlot < Len) {
+        if(NextEmptySlot < Capacity) {
             Slot = NextEmptySlot++;
         }
         if(Slot) {
@@ -389,7 +390,7 @@ struct arr_meta_bitmap
     meta_bitmap *
     Get(int Idx) const
     {
-        if(Idx > 0 && Idx < Len) {
+        if(Idx > 0 && Idx < Capacity) {
             return(Data + Idx);
         } 
         else {
@@ -400,7 +401,7 @@ struct arr_meta_bitmap
     void
     SetEmpty(int Idx) 
     {
-        if(Idx > 0 && Idx < Len) {
+        if(Idx > 0 && Idx < Capacity) {
             Data[Idx] = {};
         }
     }
@@ -409,7 +410,7 @@ struct arr_meta_bitmap
     FindByFilepath(char *SearchFilepath) const
     {
         if(SearchFilepath[0] != 0) {
-            for(int Idx = 1; Idx < Len; ++Idx) {
+            for(int Idx = 1; Idx < Capacity; ++Idx) {
                 if(DoFilepathsMatch(Data[Idx].Filepath, SearchFilepath)) {
                     return(Idx);
                 }
@@ -422,7 +423,7 @@ struct arr_meta_bitmap
     CountNonEmptySlots(void) const
     {
         int Count = 0;
-        for(int Idx = 1; Idx < Len; ++Idx) {
+        for(int Idx = 1; Idx < Capacity; ++Idx) {
             if(!Data[Idx].IsEmpty()) {
                 ++Count;
             }
@@ -434,7 +435,7 @@ struct arr_meta_bitmap
     FullClear(void)
     {
         NextEmptySlot = 1;
-        for (int Slot = 1; Slot < Len; ++Slot) {
+        for (int Slot = 1; Slot < Capacity; ++Slot) {
             Data[Slot] = {};
         }
     }
@@ -442,7 +443,7 @@ struct arr_meta_bitmap
     void
     ClearButLeaveFilepaths(void) 
     {
-        for (int Slot = 1; Slot < Len; ++Slot) {
+        for (int Slot = 1; Slot < Capacity; ++Slot) {
             Data[Slot].ReloadState.LastWriteTime = 0;
             Data[Slot].ReloadState.WaitState = NOTHING;
             Data[Slot].ReloadState.WaitedFrames = 0;
@@ -456,7 +457,7 @@ struct arr_meta_bitmap
         // Identify filepaths whose bitmaps were previously in the game, and are still in the game.
         //      If so, found_filepath->LoadedYet = true, and we don't add this bitmap
         //      to the array in the list below
-        for (int Slot = 1; Slot < Len; ++Slot) {
+        for (int Slot = 1; Slot < Capacity; ++Slot) {
             for (int OsIdx = 0; OsIdx < NumOsFilepaths; ++OsIdx) {
                 if (DoFilepathsMatch(Data[Slot].Filepath, pOsFilepaths[OsIdx].Filepath)) {
                     pOsFilepaths[OsIdx].LoadedYet = true;
@@ -483,7 +484,7 @@ struct arr_meta_bitmap
         //      If the Os gives us a size, store that size in the bitmap and give it a buffer.
         //      If it doesn't, size remains zero and future pIt->IsPresent() calls will
         //      return false.
-        for (int Slot = 0; Slot < Len; ++Slot) {
+        for (int Slot = 0; Slot < Capacity; ++Slot) {
             meta_bitmap *pIt = Get(Slot);
             if (!pIt->IsEmpty()) {
                 mem_idx Size = GetFileSize(pIt->Filepath);
@@ -506,7 +507,7 @@ struct arr_meta_bitmap
     void
     ReplaceSlotAWithSlotB(int SlotA, int SlotB)
     {
-        if (SlotA > 0 && SlotA < Len && SlotB > 0 && SlotB < Len) {
+        if (SlotA > 0 && SlotA < Capacity && SlotB > 0 && SlotB < Capacity) {
             Data[SlotA] = Data[SlotB];
             Data[SlotB] = {};
         }
@@ -676,12 +677,61 @@ struct undo_state
     undo_step *UndoStepsArr[MAX_UNDO_STEPS];
 };
 
+struct string
+{
+    mem_idx Len;
+    char *Data;
+};
+
+struct debug_strings
+{
+    int Capacity;
+    string *Strings;
+    int NextEmptySlot;
+
+    void
+    Clear(void) 
+    {
+        NextEmptySlot = 1;
+    }
+
+    int
+    Push(arena *pArena, const char *pFormat, ...)
+    {
+        int Slot = 0;
+        if (NextEmptySlot < Capacity) {
+            Slot = NextEmptySlot++;
+        }
+        if (Slot) {
+            char Temp[STRING_LEN];
+
+            va_list Args;
+            va_start(Args, pFormat);
+            int BytesWritten = vsnprintf(Temp, STRING_LEN, pFormat, Args);
+            va_end(Args);
+            assert(BytesWritten > 0);
+            assert(BytesWritten < STRING_LEN);
+
+            Strings[Slot] = {};
+            Strings[Slot].Len = BytesWritten - 1;
+            Strings[Slot].Data = PushArray(pArena, char, Strings[Slot].Len);
+            memcpy(Strings[Slot].Data, Temp, Strings[Slot].Len);
+            return(Slot);
+        }
+        else {
+            return 0;
+        }
+    }
+};
+
+
 struct editor_state
 {
     which_editor WhichEditor;
     cursor_state CursorState;
     b32 PrintRowsCols;
     undo_state UndoState;
+    debug_strings DebugStrings;
 };
 
 struct game_state

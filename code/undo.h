@@ -32,7 +32,7 @@ ReadUndoStep(undo_state *pUndoState, int Idx)
 static void
 WriteUndoStep(undo_step *pWriteHere, const s32 *pTileValues)
 {
-    memcpy(pWriteHere->TileValues, pTileValues, gTilesInWorldNumBytes);
+    memcpy(pWriteHere->TileValues, pTileValues, (mem_idx)gTilesInWorldNumBytes);
 }
 
 static undo_step *
@@ -41,7 +41,7 @@ PushNewUndoStep(arena *pArena)
     // The returned struct will have a valid TileValues pointer but 
     //      will not have any values in the array; caller must copy these in
     undo_step *pNew = PushStruct(pArena, undo_step);
-    pNew->TileValues = PushArray(pArena, s32, gTotalTilesInWorld);
+    pNew->TileValues = PushArray(pArena, s32, (mem_idx)gTotalTilesInWorld);
     return pNew;
 }
 
@@ -87,7 +87,7 @@ IsRedoStepValid(undo_state *pUndoState, int ProspectiveStep)
 static b32
 ShouldPushUndoStep(undo_step LastFrameState, undo_step ThisFrameState)
 {
-    for (int TileIdx = 0; TileIdx < gTilesInWorldY * gTilesInWorldX; ++TileIdx) {
+    for (int TileIdx = 0; TileIdx < gTotalTilesInWorld; ++TileIdx) {
         if (LastFrameState.TileValues[TileIdx] != ThisFrameState.TileValues[TileIdx]) {
             return true;
         }

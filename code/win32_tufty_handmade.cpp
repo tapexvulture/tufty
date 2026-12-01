@@ -65,7 +65,7 @@ DEBUG_OUTPUT(DebugOutput)
     int BytesWritten = vsnprintf(PrintBuffer, PrintBufferSize, Format, Args);
     va_end(Args);
 
-    if(BytesWritten > PrintBufferSize)
+    if(PrintBufferSize < BytesWritten)
     {
         OutputDebugStringA("\n\nERROR: DebugOutput function format string did not fit in print buffer\n\n");
     }

@@ -90,25 +90,6 @@ ShouldAllowPlayerMove(v2 Player)
 //     return Result;
 // }
 //
-static bitmap
-MakeEmptyBitmap(s32 Width, s32 Height, arena *pArena)
-{
-    bitmap Result = {};
-    Result.Pixels = PushArray(pArena, u8, Width * Height * BPP);
-    Result.Height = Height;
-    Result.Width = Width;
-    Result.BytesPerPixel = BPP;
-    Result.Pitch = Width * BPP;
-    return Result;
-}
-
-static f32
-GetTileSideForZoomLevel_Px(s32 ZoomLevel)
-{
-    assert(-2 <= ZoomLevel && 2 >= ZoomLevel);
-    f32 Result = (f32)(16 << (ZoomLevel + 2));
-    return Result;
-}
 
 enum start_pos
 {
@@ -200,33 +181,6 @@ GetStartPos(start_pos StartPos)
     return Result;
 }
 
-static v2
-ComputeCameraOffset(v2 PlayerPos_M, f32 TileSidePx)
-{
-    v2 Result = {};
-    // Convert world position in meters to world position in pixels
-    v2 CameraPosM = PlayerPos_M;
-    v2 CameraPosPx = (TileSidePx / gBaseTileSideM) * CameraPosM;
-
-    f32 CameraPxFromLeftBound = CameraPosPx.X;
-    f32 PxInWorld_X = gTilesInWorldX * TileSidePx;
-    f32 CameraPxFromRightBound = PxInWorld_X - CameraPxFromLeftBound;
-    f32 HalfScreenPx_X = RES_X * 0.5f;
-    f32 OutOfBoundsPxLeft = fmaxf(0, HalfScreenPx_X - CameraPxFromLeftBound);
-    f32 OutOfBoundsPxRight = fmaxf(0, HalfScreenPx_X - CameraPxFromRightBound);
-    Result.X = OutOfBoundsPxLeft - OutOfBoundsPxRight;
-
-    f32 CameraPxFromUpBound = CameraPosPx.Y;
-    f32 PxInWorld_Y = gTilesInWorldY * TileSidePx;
-    f32 CameraPxFromDownBound = PxInWorld_Y - CameraPxFromUpBound;
-    f32 HalfScreenPx_Y = RES_Y * 0.5f;
-    f32 OutOfBoundsPxUp = fmaxf(0, HalfScreenPx_Y - CameraPxFromUpBound);
-    f32 OutOfBoundsPxDown = fmaxf(0, HalfScreenPx_Y - CameraPxFromDownBound);
-    Result.Y = OutOfBoundsPxUp - OutOfBoundsPxDown;
-
-    return Result;
-}
-
 // Resolution of backbuffer or framebuffer is 1920 x 1080
 
 // #define GAME_UPDATE_AND_RENDER(name) void name(game_memory *Memory, game_input *Input, game_offscreen_buffer *Buffer)
@@ -301,7 +255,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
         // Tile types, i.e., the tiles that populate the tiles menu in the editor
         arr_meta_bitmap *pTileTypes = &pTileMap->TileTypes;
-        pTileTypes->Len = MAX_TILE_TYPES+1;
+        pTileTypes->Capacity = MAX_TILE_TYPES+1;
         pTileTypes->NextEmptySlot = 1;
         pTileMap->ReloadState.WaitState = READY_TO_RELOAD;
         LoadTileBitmapsDir(pTileMap, pTransArena);
@@ -314,7 +268,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
             if (RandomF64InRange(&pGameState->RandomSeries, 0.0, 1.0) <= 0.33f) {
                 pTileMap->TileValues[NthTile] = 
                     RandomS32InRange(&pGameState->RandomSeries, 1, 
-                                     CountBitmaps(pTileMap->TileTypes.Data, pTileMap->TileTypes.Len));
+                                     CountBitmaps(pTileMap->TileTypes.Data, pTileMap->TileTypes.Capacity));
             }
         }
 
@@ -350,6 +304,12 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
         // @StartPos
         pPlayer->Pos = GetStartPos(START_SOUTH_EAST);
+
+// DEBUG TEXT
+        int MaxDebugStrings = 100;
+        pGameState->EditorState.DebugStrings.Strings = PushArray(pWorldArena, string, MaxDebugStrings);
+        pGameState->EditorState.DebugStrings.Capacity = MaxDebugStrings;
+        pGameState->EditorState.DebugStrings.NextEmptySlot = 1;
         
         Memory->IsInitialized = true;
     }
@@ -361,6 +321,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     pPlayer->OldFacing = pPlayer->IsFacing;
     pPlayer->TryingToMove = IsPlayerTryingToMove();
     gpBagel = pGameState->pBagel;
+    pGameState->EditorState.DebugStrings.Clear();
     
     // Bitmap reloading notes:
     //      We have the following objectives:
@@ -383,7 +344,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         // If we're not planning to reload all bitmaps on the next frame, check each bitmap
         //      individually to see if that bitmap has been updated.
         arr_meta_bitmap *pTileTypes = &pTileMap->TileTypes;
-        for (int Slot = 0; Slot < pTileTypes->Len; ++Slot) {
+        for (int Slot = 0; Slot < pTileTypes->Capacity; ++Slot) {
             ReloadBitmapIfChanged(pTileTypes, Slot);
         }
     }
@@ -570,6 +531,9 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     if (gpDevKeys->F2.EndedDown && gpDevKeys->F2.HalfTransitionCount == 1) {
         pGameState->EditorState.PrintRowsCols = !pGameState->EditorState.PrintRowsCols;
     }
+
+    debug_strings *pDebugStrings = &pGameState->EditorState.DebugStrings;
+    pDebugStrings->Push(pTransArena, "PlayerX = %.2f\nPlayer Y = %.2f", pPlayer->Pos.X, pPlayer->Pos.Y);
 
     DEBUGPrintFps(&WrappedOsFramebuf, Input->Fps, pTransArena);
     DEBUGPrintPlayerCoords(&WrappedOsFramebuf, pPlayer->Pos, pTransArena);

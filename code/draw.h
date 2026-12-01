@@ -28,7 +28,7 @@ DrawSimpleRect_(bitmap *pDestBitmap,
         MaxX = pDestBitmap->Width;
     }
 
-    u32 Color = ((0xFF << 24)                      |
+    u32 Color = (((u32)0xFF << 24)                      |
                  (RoundF32ToU32(R * 255.0f) << 16) |
                  (RoundF32ToU32(G * 255.0f) << 8)  |
                  (RoundF32ToU32(B * 255.0f) << 0));
@@ -143,13 +143,13 @@ DrawSpecialRect(bitmap *pDestBitmap,
             }
             else {
                 // Blue
-                pPixel[0] = LerpS32(pPixel[0], RectBlue, RectColor.A);
+                pPixel[0] = (u8)LerpS32(pPixel[0], RectBlue, RectColor.A);
 
                 // Green
-                pPixel[1] = LerpS32(pPixel[1], RectGreen, RectColor.A);
+                pPixel[1] = (u8)LerpS32(pPixel[1], RectGreen, RectColor.A);
 
                 // Red
-                pPixel[2] = LerpS32(pPixel[2], RectRed, RectColor.A);
+                pPixel[2] = (u8)LerpS32(pPixel[2], RectRed, RectColor.A);
 
             }
             pPixel += sizeof(u32);
@@ -340,7 +340,7 @@ DrawPlayerEditor(bitmap *pDestBitmap, game_state *pGameState, arena *pTransArena
         DEBUGDrawText(pDestBitmap, HeaderTextStart.X, HeaderTextStart.Y, Temp, pTransArena, color{0.9, 0.9, 0.9, 1}, 2.4);
 
         f32 XDrawCoord = HeaderTextStart.X;
-        for (int Slot = 0; Slot < pMetaBitmaps->Len; ++Slot) {
+        for (int Slot = 0; Slot < pMetaBitmaps->Capacity; ++Slot) {
             meta_bitmap *pIt = pMetaBitmaps->Get(Slot);
 
             if (pIt->IsEmpty()) { continue; }
@@ -537,7 +537,7 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena)
     int TilesDrawnInThisRow = 0;
     menu_bitmap *pMenuTilesCursor = pMenuTiles;
     menu_bitmap *pMenuHovered = nullptr; 
-    for (int Slot = 0; Slot < pTileTypes->Len; ++Slot) {
+    for (int Slot = 0; Slot < pTileTypes->Capacity; ++Slot) {
         meta_bitmap *pIt = pTileTypes->Get(Slot);
         if (pIt->IsEmpty()) { continue; }
 
@@ -767,54 +767,30 @@ InitializeCursorState(cursor_state *pCursorState)
     SetHeldBitmapToNil(pCursorState);
 }
 
-// static animation *
-// LoadAnimation(arena *pDestArena, char *Filename)
-// {
-//
-//
-// }
-
-
-#if 0
-static bitmap *
-GetCurrentAnimationCel(facing_animations *pFacingAnimations, f32 dtForFrame)
+static v2
+ComputeCameraOffset(v2 PlayerPos_M, f32 TileSidePx)
 {
-    bitmap *pResult = 0;
+    v2 Result = {};
+    // Convert world position in meters to world position in pixels
+    v2 CameraPosM = PlayerPos_M;
+    v2 CameraPosPx = (TileSidePx / gBaseTileSideM) * CameraPosM;
 
+    f32 CameraPxFromLeftBound = CameraPosPx.X;
+    f32 PxInWorld_X = gTilesInWorldX * TileSidePx;
+    f32 CameraPxFromRightBound = PxInWorld_X - CameraPxFromLeftBound;
+    f32 HalfScreenPx_X = RES_X * 0.5f;
+    f32 OutOfBoundsPxLeft = fmaxf(0, HalfScreenPx_X - CameraPxFromLeftBound);
+    f32 OutOfBoundsPxRight = fmaxf(0, HalfScreenPx_X - CameraPxFromRightBound);
+    Result.X = OutOfBoundsPxLeft - OutOfBoundsPxRight;
 
-    f32 MsPerGameFrame = dtForFrame * 1000.0f;
+    f32 CameraPxFromUpBound = CameraPosPx.Y;
+    f32 PxInWorld_Y = gTilesInWorldY * TileSidePx;
+    f32 CameraPxFromDownBound = PxInWorld_Y - CameraPxFromUpBound;
+    f32 HalfScreenPx_Y = RES_Y * 0.5f;
+    f32 OutOfBoundsPxUp = fmaxf(0, HalfScreenPx_Y - CameraPxFromUpBound);
+    f32 OutOfBoundsPxDown = fmaxf(0, HalfScreenPx_Y - CameraPxFromDownBound);
+    Result.Y = OutOfBoundsPxUp - OutOfBoundsPxDown;
 
-    animation *CurrAnimation = &pFacingAnimations->Animations[pFacingAnimations->CurrAnimationIdx];
-    int FramesPerCel = RoundF32ToS32(MsPerAnimationCel / MsPerGameFrame);
-    int CelIdxUnbounded = pFacingAnimations->FrameCounter / FramesPerCel;
-    int NumCelsForCurrAnimation = CurrAnimation->NumCels;
-    int CellIdx = (CelIdxUnbounded % NumCelsForCurrAnimation) + 1;
-
-    assert(CurrAnimation->Cels[CellIdx].Pixels != nullptr);
-    pResult = &CurrAnimation->Cels[CellIdx];
-    
-    return pResult;
-
-    // eg FrameCounter = 0;
-    // CelIdxUnbounded = FrameCounter / FramesPerCel = 0;
-    // CelIdx = CelIdxUnbounded % WhichAnim.NumCels = 0 % 6 = 0;
-    //
-    // eg Framecounter = 4;
-    // CelIdxUnbounded = FrameCounter / FramesPerCel = 4 / 6 = 0;
-    // CellIdx = 0 % 6 = 0;
-    //
-    // eg FrameCounter = 7;
-    // CelIdxUnbounded = FrameCounter / FramesPerCel = 7 / 6 = 1;
-    // CellIdx = 1 % 6 = 1;
-    //
-    // eg FrameCounter = 23;
-    // CelIdxUnbounded = FrameCounter / FramesPerCel = 23 / 6 = 3;
-    // CellIdx = 3 % 6 = 3;
-    //
-    // eg FrameCounter = 150;
-    // CellIdxUnbounded = FrameCounter / FramesPerCel = 150 / 6 = 25;
-    // CellIdx = 25 % 6 = 4;
-    //
+    return Result;
 }
-#endif
 
