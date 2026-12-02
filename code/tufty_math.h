@@ -32,7 +32,7 @@ CeilingF32ToS32(f32 Real)
 static s32
 LerpS32(s32 A, s32 B, f32 T)
 {
-    s32 Result = RoundF32ToS32((f32)A * (1.0f - T) + (T * (f32)B));
+    s32 Result = A + T * (B - A);
     return(Result);
 }
 
