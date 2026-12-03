@@ -8,126 +8,7 @@
 #include <math.h>
 #include <string.h>
 
-struct arena
-{
-    u8 *pBase;
-    mem_idx Size;
-    mem_idx Used;
-};
-
-struct v2
-{
-    f32 X, Y;
-};
-
-v2
-operator+(v2 A, v2 B)
-{
-    v2 Result;
-
-    Result.X = A.X + B.X;
-    Result.Y = A.Y + B.Y;
-
-    return Result;
-}
-
-v2
-operator-(v2 Vector)
-{
-    v2 Result;
-
-    Result.X = -Vector.X;
-    Result.Y = -Vector.Y;
-
-    return Result;
-}
-
-v2
-operator-(v2 A, v2 B)
-{
-    v2 Result;
-
-    Result.X = A.X - B.X;
-    Result.Y = A.Y - B.Y;
-
-    return Result;
-}
-
-v2
-operator*(int Scalar, v2 Vector)
-{
-    v2 Result;
-
-    Result.X = (f32)Scalar * Vector.X;
-    Result.Y = (f32)Scalar * Vector.Y;
-
-    return Result;
-}
-
-v2
-operator*(v2 Vector, int Scalar)
-{
-    v2 Result;
-
-    Result.X = (f32)Scalar * Vector.X;
-    Result.Y = (f32)Scalar * Vector.Y;
-
-    return Result;
-}
-
-v2 &
-operator*=(v2 &Vector, int Scalar)
-{
-    Vector.X = Vector.X * (f32)Scalar;
-    Vector.Y = Vector.Y * (f32)Scalar;
-
-    return Vector;
-}
-
-v2
-operator*(f32 Scalar, v2 Vector)
-{
-    v2 Result;
-
-    Result.X = Scalar * Vector.X;
-    Result.Y = Scalar * Vector.Y;
-
-    return Result;
-}
-
-v2
-operator*(v2 Vector, f32 Scalar)
-{
-    v2 Result;
-
-    Result.X = Scalar * Vector.X;
-    Result.Y = Scalar * Vector.Y;
-
-    return Result;
-}
-
-v2 &
-operator*=(v2 &Vector, f32 Scalar)
-{
-    Vector.X = Vector.X * Scalar;
-    Vector.Y = Vector.Y * Scalar;
-
-    return Vector;
-}
-
-v2
-operator+=(v2 &A, v2 B)
-{
-    A = A + B;
-    return A;
-}
-
-b32
-operator==(v2 A, v2 B)
-{
-    b32 Result = ((A.X == B.X) && (A.Y == B.Y));
-    return Result;
-}
+#include "types.h"
 
 // headers everyone needs
 #include "tufty_math.h"
@@ -142,6 +23,7 @@ operator==(v2 A, v2 B)
 #define MAX_ANIMATION_CELS 10
 #define MAX_ANIMATIONS_PER_FACING 10
 #define NIL 0
+#define PI 3.14159265358f
 
 static const f32 gBaseTileSideM = 1.4f;
 static const f32 gBaseTileSidePx = 64.0f;
@@ -260,9 +142,18 @@ InitSubArena(arena *pSubArena, arena *pSourceArena, mem_idx Size)
     pSubArena->Used = 0;
 }
 
-struct color
+union rgb_color
 {
-    f32 R, G, B, A;
+    f32 Channels[4];
+    struct
+    {
+        f32 R, G, B, A;
+    };
+};
+
+struct hsv_color
+{
+    f32 H, S, V;
 };
 
 struct fading_text
@@ -528,8 +419,8 @@ struct tile_map
 
 struct menu_bitmap
 {
-    v2 TileMin;
-    v2 TileMax;
+    v2f TileMin;
+    v2f TileMax;
     int FacingIdx;
     int Slot;
     b32 DrawThis;
@@ -627,8 +518,8 @@ struct animation_state
 
 struct player
 {
-    v2 Pos;
-    v2 Velo;
+    v2f Pos;
+    v2f Velo;
     int IsFacing;
     int OldFacing;
     b32 TryingToMove;
@@ -649,8 +540,8 @@ struct cursor_state
 {
     mouse_mode PrimaryMode;
     mouse_mode SecondaryMode;
-    v2 ThisFrameCoords;
-    v2 LastFrameCoords;
+    v2f ThisFrameCoords;
+    v2f LastFrameCoords;
     u64 HoveredFrames;
     int HeldFacingIdx;
     int HeldSlot;
@@ -685,6 +576,11 @@ struct string
 
 struct debug_strings
 {
+    // Important assumptions:
+    //      Slot 0 is always empty
+    //      Slot 1 is always FPS
+    //      All strings are stored null-term so that we can work with 
+    //          stb_easy_font, but string.Len does not count the null terminator.
     int Capacity;
     string *pStrings;
     int NextEmptySlot;
@@ -692,7 +588,8 @@ struct debug_strings
     void
     Clear(void) 
     {
-        NextEmptySlot = 1;
+        pStrings[1] = {};
+        NextEmptySlot = 2;
     }
 
     int
@@ -714,8 +611,8 @@ struct debug_strings
 
             pStrings[Slot] = {};
             pStrings[Slot].Len = BytesWritten - 1;
-            pStrings[Slot].Data = PushArray(pArena, char, pStrings[Slot].Len);
-            memcpy(pStrings[Slot].Data, Temp, pStrings[Slot].Len);
+            pStrings[Slot].Data = PushArray(pArena, char, pStrings[Slot].Len + 1);
+            memcpy(pStrings[Slot].Data, Temp, pStrings[Slot].Len + 1);
             return(Slot);
         }
         else {
@@ -733,14 +630,33 @@ struct debug_strings
             return pStrings[0];
         }
     }
+
+    b32
+    IsStringValid(string *pCheckThisAddress)
+    {
+        // if pCheckThisAddress is the 0th index in
+        //      the pStrings array it's not valid
+        if (pCheckThisAddress == pStrings) {
+            return false;
+        }
+        else {
+            return true;
+        }
+    }
+};
+
+struct fps_state
+{
+    f32 FpsSnaps[30];
+    int PrintCounter;
 };
 
 struct editor_state
 {
     which_editor WhichEditor;
     cursor_state CursorState;
-    b32 PrintRowsCols;
     undo_state UndoState;
+    fps_state FpsState;
     debug_strings DebugStrings;
 };
 
@@ -757,7 +673,7 @@ struct game_state
 };
 
 static b32
-IsInRect(v2 Point, v2 RectMin, v2 RectMax)
+IsInRect(v2f Point, v2f RectMin, v2f RectMax)
 {
     b32 Result = ( (Point.X >= RectMin.X) &&
                    (Point.Y >= RectMin.Y) &&
