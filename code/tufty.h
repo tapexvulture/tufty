@@ -24,6 +24,7 @@
 #define MAX_ANIMATIONS_PER_FACING 10
 #define NIL 0
 #define PI 3.14159265358f
+#define TWO_PI 6.2831853072f
 
 static const f32 gBaseTileSideM = 1.4f;
 static const f32 gBaseTileSidePx = 64.0f;

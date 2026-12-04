@@ -202,7 +202,7 @@ UpdateFpsStateAndPushString(arena *pArena, debug_strings *pDebugStrings, fps_sta
 }
 
 static hsv_color
-ConvertRgbToHsv(rgb_color Rgb)
+RgbToHsv(rgb_color Rgb)
 {
     hsv_color Result = {};
     f32 Max = Rgb.R;
@@ -216,8 +216,7 @@ ConvertRgbToHsv(rgb_color Rgb)
         }
     }
 
-
-    f32 SixtyDegrees = 2.0f * PI / 6;
+    f32 SixtyDegrees = TWO_PI / 6;
     f32 WheelOffset = 0;
     f32 Pull = 0;
     if (Max == Rgb.R) {
@@ -253,6 +252,56 @@ ConvertRgbToHsv(rgb_color Rgb)
     return Result;
 }
 
+static rgb_color
+HsvToRgb(hsv_color Hsv)
+{
+    f32 Chroma = Hsv.V * Hsv.S;
+    f32 Grayness = Hsv.V - Chroma;
+    f32 SixtyDegrees = TWO_PI / 6;
+    f32 HuePrime = Hsv.H / SixtyDegrees;
+    s32 HueSlice = (s32)HuePrime;
+    f32 MiddleChannel = Chroma * (1.0f - fabs(fmodf(HuePrime, 2.0f) - 1.0f));
+    rgb_color BeforeGrayAddedBack = {};
+    switch (HueSlice) {
+        case 0:
+        {
+            BeforeGrayAddedBack = {Chroma, MiddleChannel, 0};
+        } break;
+        
+        case 1:
+        {
+            BeforeGrayAddedBack = {MiddleChannel, Chroma, 0};
+        } break;
+
+        case 2:
+        {
+            BeforeGrayAddedBack = {0, Chroma, MiddleChannel};
+        } break;
+
+        case 3:
+        {
+            BeforeGrayAddedBack = {0, MiddleChannel, Chroma};
+        } break;
+
+        case 4:
+        {
+            BeforeGrayAddedBack = {MiddleChannel, 0, Chroma};
+        } break;
+
+        case 5:
+        {
+            BeforeGrayAddedBack = {Chroma, 0, MiddleChannel};
+        } break;
+    }
+
+    rgb_color Result = {BeforeGrayAddedBack.R + Grayness,
+                        BeforeGrayAddedBack.G + Grayness,
+                        BeforeGrayAddedBack.B + Grayness,
+                        1.0f};
+
+    return Result;
+}
+
 static void
 DrawDebugText(bitmap *pWrappedOsFramebuf, arena *pArena, debug_strings *pDebugStrings)
 {
@@ -261,7 +310,7 @@ DrawDebugText(bitmap *pWrappedOsFramebuf, arena *pArena, debug_strings *pDebugSt
                 FpsString.Data, pArena, rgb_color{0.9f, 0.2f, 0.5f, 1.0f});
 
     int Height = 0;
-    for (int Slot = 1; Slot < pDebugStrings->NextEmptySlot; ++Slot) {
+    for (int Slot = 2; Slot < pDebugStrings->NextEmptySlot; ++Slot) {
         string String = pDebugStrings->Get(Slot);
         Height += stb_easy_font_height(String.Data);
     }
@@ -270,17 +319,28 @@ DrawDebugText(bitmap *pWrappedOsFramebuf, arena *pArena, debug_strings *pDebugSt
     if (Height > RES_Y) {
         Scale *= RES_Y / Height;
     }
-    f32 LineSpacing = Scale * 10.0f;
+
+    f32 LineSpacing = stb_easy_font_height("\n") * Scale;
 
     f32 Y = 30;
-    f32 GoldenRatioStep = 0.61803398874;
+    f32 GoldenRatioStep = TWO_PI * 0.61803398874;
     rgb_color Rgb = {1.0f, 0, 0, 1.0f};
-    hsv_color Hsv = ConvertRgbToHsv(Rgb);
+    hsv_color Hsv = RgbToHsv(Rgb);
     for (int i = 2; i < pDebugStrings->NextEmptySlot; ++i) {
+        string String = pDebugStrings->Get(i);
         DrawStbFont(pWrappedOsFramebuf, 30.0f, Y, 
-                    pDebugStrings->Get(Slot).Data, pArena, Scale, Color);
-        Hsv.H = (Hsv.H + GoldenRatioStep) % 2.0f * PI;
-        // STOP: Next convert Hsv to Rgb for next draw call
+                    String.Data, pArena, Rgb, Scale);
+        Hsv.H += GoldenRatioStep;
+        if (Hsv.H > TWO_PI) {
+            Hsv.H -= TWO_PI;
+        }
+        Rgb = HsvToRgb(Hsv);
+        Y += LineSpacing;
+        for (int i = 0; i < String.Len; ++i) {
+            if (String.Data[i] == '\n') {
+                Y += LineSpacing;
+            }
+        }
     }
 }
 
@@ -632,16 +692,19 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         LoadProject(pPlayer, pTileMap, pTransArena);
     }
 
+    hsv_color Temp = RgbToHsv(rgb_color{0.3f, 0.9f, 0.6f, 1.0f});
+
     debug_strings *pDebugStrings = &pGameState->EditorState.DebugStrings;
     UpdateFpsStateAndPushString(pTransArena, pDebugStrings, &pGameState->EditorState.FpsState, Input->Fps);
 
     v2i PlayerTileCoords = {(s32)(pPlayer->Pos.X / gBaseTileSideM), (s32)(pPlayer->Pos.Y / gBaseTileSideM)}; 
-    DEBUGPrintPlayerTileCoords(&WrappedOsFramebuf, PlayerTileCoords, pTransArena);
     pDebugStrings->Push(pTransArena, "Player Tile X = %d\nPlayer Tile Y = %d", PlayerTileCoords.X, PlayerTileCoords.Y);
 
-    v2i CameraTileCoords = {(s32)(CameraTileXFloat / gBaseTileSideM), (s32)(CameraTileYFloat / gBaseTileSideM)};
-    DEBUGPrintCameraTileCoords(&WrappedOsFramebuf, CameraTileCoords, pTransArena);
+    v2i CameraTileCoords = {(s32)CameraTileXFloat, (s32)CameraTileYFloat};
     pDebugStrings->Push(pTransArena, "Camera Tile X = %d\nCamera Tile Y = %d", CameraTileCoords.X, CameraTileCoords.Y);
+    pDebugStrings->Push(pTransArena, "Zoom Level = %d", pGameState->ZoomLevel);
+    pDebugStrings->Push(pTransArena, "Player Coord X = %.1f", pPlayer->Pos.X);
+    pDebugStrings->Push(pTransArena, "Player Coord Y = %.1f", pPlayer->Pos.Y);
 
     DrawDebugText(&WrappedOsFramebuf, pTransArena, pDebugStrings);
 /************************* @MainEnd **************************/
