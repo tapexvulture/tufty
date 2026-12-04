@@ -228,7 +228,7 @@ LoadTileBitmapsDir(tile_map *pTileMap, arena *pTransArena)
         }
     }
 
-    pTileMap->LastUpdateTime = GetDirWriteTime("tiles");
+    pTileMap->ReloadState.LastWriteTime = GetDirWriteTime("tiles");
 }
 
 

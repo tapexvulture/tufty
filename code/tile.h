@@ -28,8 +28,8 @@ SearchAndReplaceTileValue(tile_map *pTileMap, s32 GetsReplaced, s32 ReplaceWith)
 static int
 Get1DTileCoordFrom2DCoord(int NumCols, v2f CoordIn2D)
 {
-    assert(CoordIn2D.X > 0);
-    assert(CoordIn2D.Y > 0);
+    assert(CoordIn2D.X >= 0);
+    assert(CoordIn2D.Y >= 0);
     int Result = (int)CoordIn2D.Y * gTilesInWorldX + (int)CoordIn2D.X;
     return Result;
 }

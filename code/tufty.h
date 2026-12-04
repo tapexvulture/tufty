@@ -410,7 +410,6 @@ struct arr_meta_bitmap
 struct tile_map
 {
     reload_state ReloadState;
-    u64 LastUpdateTime;
     arr_meta_bitmap TileTypes;
     f32 TileSideInMeters;
     f32 TileSideInPixels;
