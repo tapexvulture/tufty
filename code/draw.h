@@ -3,7 +3,7 @@
 
 static void
 DrawSimpleRect_(bitmap *pDestBitmap,
-               v2 Min, v2 Max,
+               v2f Min, v2f Max,
                f32 R, f32 G, f32 B)
 {
     s32 MinX = RoundF32ToS32(Min.X);
@@ -51,7 +51,7 @@ DrawSimpleRect_(bitmap *pDestBitmap,
 
 static void
 DrawSimpleRect(bitmap *pDestBitmap,
-               v2 Min, v2 Max,
+               v2f Min, v2f Max,
                f32 R, f32 G, f32 B, f32 Alpha = 0.5f,
                b32 Outline = false)
 {
@@ -99,8 +99,8 @@ DrawSimpleRect(bitmap *pDestBitmap,
 
 static void
 DrawSpecialRect(bitmap *pDestBitmap,
-                v2 Min, v2 Max,
-                color RectColor, color OutlineColor)
+                v2f Min, v2f Max,
+                rgb_color RectColor, rgb_color OutlineColor)
 {
     s32 MinX = RoundF32ToS32(Min.X);
     s32 MinY = RoundF32ToS32(Min.Y);
@@ -159,10 +159,10 @@ DrawSpecialRect(bitmap *pDestBitmap,
 }
 
 static void
-DEBUGDrawText(bitmap *pDestBitmap,
+DrawStbFont(bitmap *pDestBitmap,
               f32 X, f32 Y,
               char *StringText, arena *DebugTextArena,
-              color Color,
+              rgb_color Color,
               f32 Scale = 3.5f)
 {
     buffer QuadBuf = {};
@@ -171,31 +171,47 @@ DEBUGDrawText(bitmap *pDestBitmap,
     int NumQuads = stb_easy_font_print(0, 0, StringText, NULL, QuadBuf.Data, QuadBuf.Size);
     for (int QuadIdx = 0; QuadIdx < NumQuads; ++QuadIdx) {
         quad *ThisQuad = (quad *)(QuadBuf.Data + QuadIdx * sizeof(quad));
-        v2 Min = {(X + ThisQuad->TopLeft.X*Scale), (Y + ThisQuad->TopLeft.Y*Scale)};
-        v2 Max = {(X + ThisQuad->BottomRight.X*Scale), (Y + ThisQuad->BottomRight.Y*Scale)};
+        v2f Min = {(X + ThisQuad->TopLeft.X*Scale), (Y + ThisQuad->TopLeft.Y*Scale)};
+        v2f Max = {(X + ThisQuad->BottomRight.X*Scale), (Y + ThisQuad->BottomRight.Y*Scale)};
         if (Color.A == 1.0f) {
             DrawSimpleRect(pDestBitmap, Min, Max, Color.R, Color.G, Color.B);
         }
         else {
-            DrawSpecialRect(pDestBitmap, Min, Max, Color, color{0, 0, 0, 0});
+            DrawSpecialRect(pDestBitmap, Min, Max, Color, rgb_color{0, 0, 0, 0});
         }
     }
 }
 
 static void
-DEBUGPrintPlayerCoords(bitmap *pDestBitmap, v2 PlayerPos, arena *pDebugTextArena)
+DEBUGPrintPlayerCoords(bitmap *pDestBitmap, v2f PlayerPos, arena *pDebugTextArena)
 {
     char Temp[512];
     snprintf(Temp, sizeof(Temp), "Player X = %.2f\nPlayer Y = %.2f", PlayerPos.X, PlayerPos.Y);
-    DEBUGDrawText(pDestBitmap, (pDestBitmap->Width * 0.01f), 110, Temp, pDebugTextArena, color{0.2f, 1.0f, 1.0f, 1.0f});
+    DrawStbFont(pDestBitmap, (pDestBitmap->Width * 0.01f), 110, Temp, pDebugTextArena, rgb_color{0.2f, 1.0f, 1.0f, 1.0f});
 }
 
 static void
-DEBUGPrintCameraCoords(bitmap *pDestBitmap, v2 CameraPos, arena *pDebugTextArena)
+DEBUGPrintPlayerTileCoords(bitmap *pDestBitmap, v2i PlayerPos, arena *pDebugTextArena)
+{
+    char Temp[512];
+    snprintf(Temp, sizeof(Temp), "Player X = %d\nPlayer Y = %d", PlayerPos.X, PlayerPos.Y);
+    DrawStbFont(pDestBitmap, (pDestBitmap->Width * 0.01f), 110, Temp, pDebugTextArena, rgb_color{0.2f, 1.0f, 1.0f, 1.0f});
+}
+
+static void
+DEBUGPrintCameraCoords(bitmap *pDestBitmap, v2f CameraPos, arena *pDebugTextArena)
 {
     char Temp[512];
     snprintf(Temp, sizeof(Temp), "Camera X = %.2f\nCamera Y = %.2f", CameraPos.X, CameraPos.Y);
-    DEBUGDrawText(pDestBitmap, (pDestBitmap->Width * 0.01f), 200, Temp, pDebugTextArena, color{0.6f, 0.9f, 0.2f, 1.0f});
+    DrawStbFont(pDestBitmap, (pDestBitmap->Width * 0.01f), 200, Temp, pDebugTextArena, rgb_color{0.6f, 0.9f, 0.2f, 1.0f});
+}
+
+static void
+DEBUGPrintCameraTileCoords(bitmap *pDestBitmap, v2i CameraPos, arena *pDebugTextArena)
+{
+    char Temp[512];
+    snprintf(Temp, sizeof(Temp), "Camera X = %d\nCamera Y = %d", CameraPos.X, CameraPos.Y);
+    DrawStbFont(pDestBitmap, (pDestBitmap->Width * 0.01f), 200, Temp, pDebugTextArena, rgb_color{0.6f, 0.9f, 0.2f, 1.0f});
 }
 
 static void
@@ -203,7 +219,7 @@ DEBUGPrintZoomLevel(bitmap *pDestBitmap, s32 ZoomLevel, arena *pDebugTextArena)
 {
     char Temp[512];
     snprintf(Temp, sizeof(Temp), "Zoom = %d", ZoomLevel);
-    DEBUGDrawText(pDestBitmap, (pDestBitmap->Width * 0.01f), 290, Temp, pDebugTextArena, color{0.9f, 0.9f, 0.5f, 1.0f});
+    DrawStbFont(pDestBitmap, (pDestBitmap->Width * 0.01f), 290, Temp, pDebugTextArena, rgb_color{0.9f, 0.9f, 0.5f, 1.0f});
 }
 
 static void
@@ -229,7 +245,7 @@ DEBUGPrintFps(bitmap *pDestBitmap, f32 NewFpsReading, arena *pDebugTextArena)
     }
     char Temp[256];
     snprintf(Temp, 256, "%d FPS", RoundF32ToS32(FpsAvg));
-    DEBUGDrawText(pDestBitmap, (pDestBitmap->Width * 0.9f), 30, Temp, pDebugTextArena, color{0.9f, 0.2f, 0.5f, 1.0f});
+    DrawStbFont(pDestBitmap, (pDestBitmap->Width * 0.9f), 30, Temp, pDebugTextArena, rgb_color{0.9f, 0.2f, 0.5f, 1.0f});
 #undef FPS_SNAPS
 }
 
@@ -266,22 +282,22 @@ DEBUGPrintFps(bitmap *pDestBitmap, f32 NewFpsReading, arena *pDebugTextArena)
 //
 static void
 DrawFilepathTooltip(bitmap *pDestBitmap, arena *pDebugTextArena, 
-                    v2 MouseCoords, meta_bitmap *pHoveredBitmap)
+                    v2f MouseCoords, meta_bitmap *pHoveredBitmap)
 {
     f32 TooltipWidth = ((f32)strlen(pHoveredBitmap->Filepath)) * 11.2f;
-    v2 TooltipMin = MouseCoords + v2{20.0f, -30.0f};
+    v2f TooltipMin = MouseCoords + v2f{20.0f, -30.0f};
     if (TooltipMin.X + TooltipWidth >= pDestBitmap->Width) {
         TooltipMin.X -= TooltipWidth;
     }
-    v2 TooltipMax = TooltipMin + v2{TooltipWidth, 30.0f};
+    v2f TooltipMax = TooltipMin + v2f{TooltipWidth, 30.0f};
     DrawSimpleRect(pDestBitmap, TooltipMin, TooltipMax, 1, 1, 0.88f, 0.75f);
-    DEBUGDrawText(pDestBitmap, TooltipMin.X + 5.0f, TooltipMin.Y + 6.0f, 
-                  pHoveredBitmap->Filepath, pDebugTextArena, color{0, 0, 0, 1}, 2.0f);
+    DrawStbFont(pDestBitmap, TooltipMin.X + 5.0f, TooltipMin.Y + 6.0f, 
+                  pHoveredBitmap->Filepath, pDebugTextArena, rgb_color{0, 0, 0, 1}, 2.0f);
 }
 
 static void
 DEBUGDrawFadingText(bitmap *pDestBitmap, fading_text *pFadingText, 
-                    arena *pDebugTextArena, color Color = {1, 1, 1, 1})
+                    arena *pDebugTextArena, rgb_color Color = {1, 1, 1, 1})
 {
     if (pFadingText->FrameCount >= pFadingText->FrameDuration) {
         return;
@@ -289,7 +305,7 @@ DEBUGDrawFadingText(bitmap *pDestBitmap, fading_text *pFadingText,
     else {
         f32 InverseOpacity = (f32)pFadingText->FrameCount / (f32)pFadingText->FrameDuration;
         Color = {Color.R, Color.G, Color.B, 1 - InverseOpacity};
-        DEBUGDrawText(pDestBitmap, pFadingText->X, pFadingText->Y, pFadingText->Text, pDebugTextArena, Color);
+        DrawStbFont(pDestBitmap, pFadingText->X, pFadingText->Y, pFadingText->Text, pDebugTextArena, Color);
         ++pFadingText->FrameCount;
     }
 }
@@ -298,7 +314,7 @@ static void
 UpdateCursorStateHoveredFrames(cursor_state *pCursorState)
 {
     pCursorState->LastFrameCoords = pCursorState->ThisFrameCoords;
-    pCursorState->ThisFrameCoords = v2{(f32)gpMouse->X, (f32)gpMouse->Y};
+    pCursorState->ThisFrameCoords = v2f{(f32)gpMouse->X, (f32)gpMouse->Y};
     if (pCursorState->ThisFrameCoords == pCursorState->LastFrameCoords) {
         ++pCursorState->HoveredFrames;
     }
@@ -313,9 +329,9 @@ DrawPlayerEditor(bitmap *pDestBitmap, game_state *pGameState, arena *pTransArena
 {
     // editor_state *pEditorState = &pGameState->EditorState;
     player *pPlayer = &pGameState->Player;
-    v2 MouseCoords = {(f32)gpMouse->X, (f32)gpMouse->Y};
-    v2 BrowserMin = {(f32)(pDestBitmap->Width * 0.5f), 0};
-    v2 BrowserMax = {(f32)(pDestBitmap->Width), (f32)(pDestBitmap->Height)};
+    v2f MouseCoords = {(f32)gpMouse->X, (f32)gpMouse->Y};
+    v2f BrowserMin = {(f32)(pDestBitmap->Width * 0.5f), 0};
+    v2f BrowserMax = {(f32)(pDestBitmap->Width), (f32)(pDestBitmap->Height)};
     b32 BagelActive = false;
 
     // Get an array of menu_tile structs accommodating the maximum number of player bitmaps the game supports.
@@ -323,21 +339,21 @@ DrawPlayerEditor(bitmap *pDestBitmap, game_state *pGameState, arena *pTransArena
     //      player bitmaps because that array contains the special nil bitmap at the front
     menu_bitmap *pMenuBitmaps = PushArray(pTransArena, menu_bitmap, 4 * (MAX_FACING_BITMAPS));
 
-    DrawSpecialRect(pDestBitmap, BrowserMin, BrowserMax, color{0.5f, 0.5f, 0.5f, 0.85f}, color{0, 0, 0, 0});
+    DrawSpecialRect(pDestBitmap, BrowserMin, BrowserMax, rgb_color{0.5f, 0.5f, 0.5f, 0.85f}, rgb_color{0, 0, 0, 0});
 
-    DEBUGDrawText(pDestBitmap, BrowserMin.X + 300, 60, "Player Bitmaps Menu", pTransArena, color{1, 1, 1, 1});
+    DrawStbFont(pDestBitmap, BrowserMin.X + 300, 60, "Player Bitmaps Menu", pTransArena, rgb_color{1, 1, 1, 1});
 
     char *Dirs[] = {"East", "North", "West", "South"};
     menu_bitmap *pMenuHovered = nullptr;
     f32 VerticalSpaceBetweenSections = 220;
-    v2 HeaderTextStart = {BrowserMin.X + 30, 120};
+    v2f HeaderTextStart = {BrowserMin.X + 30, 120};
     f32 CenterAroundThisVerticalLine = HeaderTextStart.Y + VerticalSpaceBetweenSections * 0.5f;
     menu_bitmap *pMenuBitmapsCursor = pMenuBitmaps;
     for (int NthFace = 0; NthFace < 4; ++NthFace) {
         arr_meta_bitmap *pMetaBitmaps = &pPlayer->FacingBitmaps[NthFace].MetaBitmaps;
         char Temp[STRING_LEN];
         snprintf(Temp, STRING_LEN, "Facing %s", Dirs[NthFace]);
-        DEBUGDrawText(pDestBitmap, HeaderTextStart.X, HeaderTextStart.Y, Temp, pTransArena, color{0.9, 0.9, 0.9, 1}, 2.4);
+        DrawStbFont(pDestBitmap, HeaderTextStart.X, HeaderTextStart.Y, Temp, pTransArena, rgb_color{0.9, 0.9, 0.9, 1}, 2.4);
 
         f32 XDrawCoord = HeaderTextStart.X;
         for (int Slot = 0; Slot < pMetaBitmaps->Capacity; ++Slot) {
@@ -362,8 +378,8 @@ DrawPlayerEditor(bitmap *pDestBitmap, game_state *pGameState, arena *pTransArena
                 Height = pIt->Bitmap.Height;
             }
 
-            pMenuBitmapsCursor->TileMin = v2{(f32)XDrawCoord, CenterAroundThisVerticalLine - Height * 0.5f};
-            pMenuBitmapsCursor->TileMax = pMenuBitmapsCursor->TileMin + v2{Width, Height};
+            pMenuBitmapsCursor->TileMin = v2f{(f32)XDrawCoord, CenterAroundThisVerticalLine - Height * 0.5f};
+            pMenuBitmapsCursor->TileMax = pMenuBitmapsCursor->TileMin + v2f{Width, Height};
 
             if (IsInRect(MouseCoords, pMenuBitmapsCursor->TileMin, pMenuBitmapsCursor->TileMax)) {
                 pMenuHovered = pMenuBitmapsCursor;
@@ -372,7 +388,7 @@ DrawPlayerEditor(bitmap *pDestBitmap, game_state *pGameState, arena *pTransArena
             XDrawCoord = pMenuBitmapsCursor->TileMax.X + 30.0f;
             ++pMenuBitmapsCursor;
         }
-        HeaderTextStart += v2{0, VerticalSpaceBetweenSections};
+        HeaderTextStart += v2f{0, VerticalSpaceBetweenSections};
         CenterAroundThisVerticalLine = HeaderTextStart.Y + VerticalSpaceBetweenSections * 0.5f;
     }
 
@@ -389,13 +405,13 @@ DrawPlayerEditor(bitmap *pDestBitmap, game_state *pGameState, arena *pTransArena
             pBitmap = &pToDraw->Bitmap;
         }
         ScaleAndBlitBitmap(pDestBitmap, pMenuBitmapsCursor->TileMin, pMenuBitmapsCursor->TileMax, pBitmap);
-        v2 OutlineMin = {pMenuBitmapsCursor->TileMin.X-1, pMenuBitmapsCursor->TileMin.Y-1};
-        v2 OutlineMax = {pMenuBitmapsCursor->TileMax.X+1, pMenuBitmapsCursor->TileMax.Y+1};
+        v2f OutlineMin = {pMenuBitmapsCursor->TileMin.X-1, pMenuBitmapsCursor->TileMin.Y-1};
+        v2f OutlineMax = {pMenuBitmapsCursor->TileMax.X+1, pMenuBitmapsCursor->TileMax.Y+1};
         if (pMenuBitmapsCursor->DrawThis) {
-            DrawSpecialRect(pDestBitmap, OutlineMin, OutlineMax, color{0, 0, 0, 0}, color{0, 0.6, 0.5, 0.8});
+            DrawSpecialRect(pDestBitmap, OutlineMin, OutlineMax, rgb_color{0, 0, 0, 0}, rgb_color{0, 0.6, 0.5, 0.8});
         }
         else {
-            DrawSpecialRect(pDestBitmap, OutlineMin, OutlineMax, color{0, 0, 0, 0}, color{0.1, 0.1, 0.1, 0.8});        
+            DrawSpecialRect(pDestBitmap, OutlineMin, OutlineMax, rgb_color{0, 0, 0, 0}, rgb_color{0.1, 0.1, 0.1, 0.8});        
         }
     }
 
@@ -403,9 +419,9 @@ DrawPlayerEditor(bitmap *pDestBitmap, game_state *pGameState, arena *pTransArena
     UpdateCursorStateHoveredFrames(pCursorState);
     // Highlight hovered tile and draw tooltip filepath text
     if (pMenuHovered != nullptr) {
-        v2 OutlineMin = {pMenuHovered->TileMin.X-1, pMenuHovered->TileMin.Y-1};
-        v2 OutlineMax = {pMenuHovered->TileMax.X+1, pMenuHovered->TileMax.Y+1};
-        DrawSpecialRect(pDestBitmap, OutlineMin, OutlineMax, color{1, 1, 1, 0.5f}, color{0, 0, 0, 0});
+        v2f OutlineMin = {pMenuHovered->TileMin.X-1, pMenuHovered->TileMin.Y-1};
+        v2f OutlineMax = {pMenuHovered->TileMax.X+1, pMenuHovered->TileMax.Y+1};
+        DrawSpecialRect(pDestBitmap, OutlineMin, OutlineMax, rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
         if (pCursorState->HoveredFrames >= 30) {
             meta_bitmap *pHoveredBitmap = 
                 GetPlayerMetaBitmapPointer(pPlayer, pMenuHovered->FacingIdx, pMenuHovered->Slot);
@@ -443,8 +459,8 @@ DrawPlayerEditor(bitmap *pDestBitmap, game_state *pGameState, arena *pTransArena
                     //      bmp with the held one, and set held bmp to nil
                     if (pHoveredBitmap->IsMissing() && pCursorState->HeldFacingIdx == pMenuHovered->FacingIdx) {
                         // NOTE(aaron): Dead code(?):
-                            // meta_bitmap *pHeldBitmap =
-                            //     GetPlayerMetaBitmapPointer(pPlayer, pCursorState->HeldFacingIdx, pCursorState->HeldSlot);
+                        // meta_bitmap *pHeldBitmap =
+                        //     GetPlayerMetaBitmapPointer(pPlayer, pCursorState->HeldFacingIdx, pCursorState->HeldSlot);
                         arr_meta_bitmap *pHoveredContainingArr = GetPlayerArrMetaBitmapPtr(pPlayer, pMenuHovered->FacingIdx);
                         assert(pHoveredContainingArr != nullptr);
                         pHoveredContainingArr->ReplaceSlotAWithSlotB(pMenuHovered->Slot, pCursorState->HeldSlot);
@@ -494,9 +510,9 @@ DrawPlayerEditor(bitmap *pDestBitmap, game_state *pGameState, arena *pTransArena
             f32 PlayerWidth = pBitmap->Width;
             f32 PlayerHeight = pBitmap->Height;
 
-            v2 PlayerMin = v2{(f32)pDestBitmap->Width * 0.25f - PlayerWidth * 0.5f, 
+            v2f PlayerMin = v2f{(f32)pDestBitmap->Width * 0.25f - PlayerWidth * 0.5f, 
                 (f32)pDestBitmap->Height * 0.5f - PlayerHeight * 0.5f};
-            v2 PlayerMax = PlayerMin + v2{PlayerWidth, PlayerHeight};
+            v2f PlayerMax = PlayerMin + v2f{PlayerWidth, PlayerHeight};
             ScaleAndBlitBitmap(pDestBitmap, PlayerMin, PlayerMax, pBitmap);
         }
     }
@@ -517,16 +533,16 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena)
     undo_step *pThisFrameState = PushNewUndoStep(&pUndoState->SingleFrameUndoArena);
     WriteUndoStep(pThisFrameState, pTileMap->TileValues);
 
-    v2 MouseCoords = {(f32)gpMouse->X, (f32)gpMouse->Y};
-    v2 BrowserMin = {(f32)(pBackbuf->Width * 0.8f), 0};
-    v2 BrowserMax = {(f32)(pBackbuf->Width), (f32)(pBackbuf->Height)};
+    v2f MouseCoords = {(f32)gpMouse->X, (f32)gpMouse->Y};
+    v2f BrowserMin = {(f32)(pBackbuf->Width * 0.8f), 0};
+    v2f BrowserMax = {(f32)(pBackbuf->Width), (f32)(pBackbuf->Height)};
 
     menu_bitmap *pMenuTiles = PushArray(pTransArena, menu_bitmap, MAX_TILE_TYPES);
 
     // Panel
-    DrawSpecialRect(pBackbuf, BrowserMin, BrowserMax, color{0.5f, 0.5f, 0.5f, 0.85f}, color{});
+    DrawSpecialRect(pBackbuf, BrowserMin, BrowserMax, rgb_color{0.5f, 0.5f, 0.5f, 0.85f}, rgb_color{});
 
-    DEBUGDrawText(pBackbuf, BrowserMin.X + 120, 80, "Tile Menu", pTransArena, color{1, 1, 1, 1}, 3.5);
+    DrawStbFont(pBackbuf, BrowserMin.X + 120, 80, "Tile Menu", pTransArena, rgb_color{1, 1, 1, 1}, 3.5);
 
     /***********MAKE ARRAY OF TILES TO DRAW**************/
     f32 Y = 160;
@@ -543,7 +559,7 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena)
 
         pMenuTilesCursor->Slot = Slot;
         pMenuTilesCursor->TileMin = {X, Y};
-        pMenuTilesCursor->TileMax = pMenuTilesCursor->TileMin + v2{pTileMap->TileSideInPixels, pTileMap->TileSideInPixels};
+        pMenuTilesCursor->TileMax = pMenuTilesCursor->TileMin + v2f{pTileMap->TileSideInPixels, pTileMap->TileSideInPixels};
 
         if (IsInRect(MouseCoords, pMenuTilesCursor->TileMin, pMenuTilesCursor->TileMax)) {
             pMenuHovered = pMenuTilesCursor;
@@ -577,17 +593,17 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena)
             pBitmap = &pToDraw->Bitmap;
         }
         ScaleAndBlitBitmap(pBackbuf, pMenuTilesCursor->TileMin, pMenuTilesCursor->TileMax, pBitmap);
-        v2 OutlineMin = {pMenuTilesCursor->TileMin.X-1, pMenuTilesCursor->TileMin.Y-1};
-        v2 OutlineMax = {pMenuTilesCursor->TileMax.X+1, pMenuTilesCursor->TileMax.Y+1};
-        DrawSpecialRect(pBackbuf, OutlineMin, OutlineMax, color{}, color{0, 0, 0, 1});
+        v2f OutlineMin = {pMenuTilesCursor->TileMin.X-1, pMenuTilesCursor->TileMin.Y-1};
+        v2f OutlineMax = {pMenuTilesCursor->TileMax.X+1, pMenuTilesCursor->TileMax.Y+1};
+        DrawSpecialRect(pBackbuf, OutlineMin, OutlineMax, rgb_color{}, rgb_color{0, 0, 0, 1});
     }
 
     cursor_state *pCursorState = &pGameState->EditorState.CursorState;
     UpdateCursorStateHoveredFrames(pCursorState);
     if (pMenuHovered != nullptr) {
-        v2 OutlineMin = {pMenuHovered->TileMin.X-1, pMenuHovered->TileMin.Y-1};
-        v2 OutlineMax = {pMenuHovered->TileMax.X+1, pMenuHovered->TileMax.Y+1};
-        DrawSpecialRect(pBackbuf, OutlineMin, OutlineMax, color{1, 1, 1, 0.5f}, color{0, 0, 0, 0});
+        v2f OutlineMin = {pMenuHovered->TileMin.X-1, pMenuHovered->TileMin.Y-1};
+        v2f OutlineMax = {pMenuHovered->TileMax.X+1, pMenuHovered->TileMax.Y+1};
+        DrawSpecialRect(pBackbuf, OutlineMin, OutlineMax, rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
         if (pCursorState->HoveredFrames >= 30) {
             meta_bitmap *pHoveredBitmap = GetTileTypePointer(pTileMap, pMenuHovered->Slot);
             DrawFilepathTooltip(pBackbuf, pTransArena, MouseCoords, pHoveredBitmap);
@@ -595,7 +611,7 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena)
     }
 
     /*********** UPDATE CURSOR STATE **************/
-    b32 InBackbuf = IsInRect(MouseCoords, v2{0,0}, v2{(f32)pBackbuf->Width, (f32)pBackbuf->Height});
+    b32 InBackbuf = IsInRect(MouseCoords, v2f{0,0}, v2f{(f32)pBackbuf->Width, (f32)pBackbuf->Height});
     b32 InBrowser = IsInRect(MouseCoords, BrowserMin, BrowserMax);
 
     // Primary
@@ -631,7 +647,7 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena)
             // Else if they clicked in the tilemap
             else if (InBackbuf && !InBrowser) {
                 // Figure out which tile they clicked on
-                v2 TileAsV2 = GetTileCoordsFromMouseCoords(pTileMap->TileSideInPixels);
+                v2f TileAsV2 = GetTileCoordsFromMouseCoords(pTileMap->TileSideInPixels);
                 // NOTE: We are getting these from the temp this frame state struct instead of the tilemap. don't forget!!!
                 int HoveredIdx = Get1DTileCoordFrom2DCoord(gTilesInWorldX, TileAsV2);
                 s32 TileValue = GetTileValueFrom1DCoord(pThisFrameState->TileValues, HoveredIdx);
@@ -661,7 +677,7 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena)
         gpMouse->Secondary.EndedDown &&
         gpMouse->Secondary.HalfTransitionCount==1) {
             pCursorState->SecondaryMode = CONSUMED;
-            b32 InBackbuf = IsInRect(MouseCoords, v2{0,0}, v2{(f32)pBackbuf->Width, (f32)pBackbuf->Height});
+            b32 InBackbuf = IsInRect(MouseCoords, v2f{0,0}, v2f{(f32)pBackbuf->Width, (f32)pBackbuf->Height});
             b32 InBrowser = IsInRect(MouseCoords, BrowserMin, BrowserMax);
             meta_bitmap *pHeldTileType = GetTileTypePointer(pTileMap, pCursorState->HeldSlot);
             if (pHeldTileType->IsPresent()) {
@@ -679,12 +695,12 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena)
     // Drawing
 
     if (InBackbuf == true && InBrowser == false) {
-        v2 TileCoords = GetTileCoordsFromMouseCoords(pTileMap->TileSideInPixels);
-        v2 TileMin = {TileCoords.X *pTileMap->TileSideInPixels, TileCoords.Y *pTileMap->TileSideInPixels};
-        v2 TileMax = TileMin + v2{pTileMap->TileSideInPixels, pTileMap->TileSideInPixels};
-        v2 OutlineMin = {TileMin.X+1, TileMin.Y+1};
-        v2 OutlineMax = {TileMax.X-1, TileMax.Y-1};
-        DrawSpecialRect(pBackbuf, OutlineMin, OutlineMax, color{1, 1, 1, 0.5f}, color{0, 0, 0, 0});
+        v2f TileCoords = GetTileCoordsFromMouseCoords(pTileMap->TileSideInPixels);
+        v2f TileMin = {TileCoords.X *pTileMap->TileSideInPixels, TileCoords.Y *pTileMap->TileSideInPixels};
+        v2f TileMax = TileMin + v2f{pTileMap->TileSideInPixels, pTileMap->TileSideInPixels};
+        v2f OutlineMin = {TileMin.X+1, TileMin.Y+1};
+        v2f OutlineMax = {TileMax.X-1, TileMax.Y-1};
+        DrawSpecialRect(pBackbuf, OutlineMin, OutlineMax, rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
     }
 
     meta_bitmap *pHeldTile = GetTileTypePointer(pTileMap, pCursorState->HeldSlot);
@@ -693,12 +709,12 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena)
         DrawHeldTile(pBackbuf, MouseCoords, &pHeldTile->Bitmap);
     }
     if (pCursorState->PrimaryMode == PAINTING && InBrowser == false && pHeldTile->IsPresent()) {
-        v2 TileAsV2 = GetTileCoordsFromMouseCoords(pTileMap->TileSideInPixels);
+        v2f TileAsV2 = GetTileCoordsFromMouseCoords(pTileMap->TileSideInPixels);
         int HoveredIdx = Get1DTileCoordFrom2DCoord(gTilesInWorldX, TileAsV2);
         SetTileValue(pThisFrameState->TileValues, HoveredIdx, pCursorState->HeldSlot);
     }
     else if (pCursorState->SecondaryMode == PAINTING && InBrowser == false) {
-        v2 TileAsV2 = GetTileCoordsFromMouseCoords(pTileMap->TileSideInPixels);
+        v2f TileAsV2 = GetTileCoordsFromMouseCoords(pTileMap->TileSideInPixels);
         int HoveredIdx = Get1DTileCoordFrom2DCoord(gTilesInWorldX, TileAsV2);
         SetTileValue(pThisFrameState->TileValues, HoveredIdx, 0);
     }
@@ -735,13 +751,8 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena)
             }
     }
 
-    if (pGameState->EditorState.PrintRowsCols) {
-        // DEBUGPrintRowsCols(pBackbuf, pTransArena, pTileMap);
-    }
-
-
-// This draws all the undo state indices on the screen, marks the head index with an H, and
-//      marks the current index with an arrow
+    // This draws all the undo state indices on the screen, marks the head index with an H, and
+    //      marks the current index with an arrow
 #if 0
     X = 30.0f;
     Y = pBackbuf->Height - 30.0f;
@@ -767,13 +778,13 @@ InitializeCursorState(cursor_state *pCursorState)
     SetHeldBitmapToNil(pCursorState);
 }
 
-static v2
-ComputeCameraOffset(v2 PlayerPos_M, f32 TileSidePx)
+static v2f
+ComputeCameraOffset(v2f PlayerPos_M, f32 TileSidePx)
 {
-    v2 Result = {};
+    v2f Result = {};
     // Convert world position in meters to world position in pixels
-    v2 CameraPosM = PlayerPos_M;
-    v2 CameraPosPx = (TileSidePx / gBaseTileSideM) * CameraPosM;
+    v2f CameraPosM = PlayerPos_M;
+    v2f CameraPosPx = (TileSidePx / gBaseTileSideM) * CameraPosM;
 
     f32 CameraPxFromLeftBound = CameraPosPx.X;
     f32 PxInWorld_X = gTilesInWorldX * TileSidePx;
@@ -793,4 +804,3 @@ ComputeCameraOffset(v2 PlayerPos_M, f32 TileSidePx)
 
     return Result;
 }
-

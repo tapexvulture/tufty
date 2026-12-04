@@ -26,7 +26,7 @@ SearchAndReplaceTileValue(tile_map *pTileMap, s32 GetsReplaced, s32 ReplaceWith)
 }
 
 static int
-Get1DTileCoordFrom2DCoord(int NumCols, v2 CoordIn2D)
+Get1DTileCoordFrom2DCoord(int NumCols, v2f CoordIn2D)
 {
     assert(CoordIn2D.X > 0);
     assert(CoordIn2D.Y > 0);
@@ -34,10 +34,10 @@ Get1DTileCoordFrom2DCoord(int NumCols, v2 CoordIn2D)
     return Result;
 }
 
-static v2
+static v2f
 GetTileCoordsFromMouseCoords(f32 TileSideInPixels)
 {
-    v2 Result = {};
+    v2f Result = {};
     Result.X = (f32)(gpMouse->X / (s32)TileSideInPixels);
     Result.Y = (f32)(gpMouse->Y / (s32)TileSideInPixels);
     return Result;

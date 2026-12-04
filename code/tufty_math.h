@@ -45,7 +45,7 @@ Square(f32 A)
 }
 
 static f32
-Dot(v2 A, v2 B)
+Dot(v2f A, v2f B)
 {
     f32 Result = A.X * B.X + A.Y * B.Y;
 

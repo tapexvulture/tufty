@@ -272,7 +272,7 @@ LoadPlayerBitmapsDir(player *pPlayer, facing_bitmaps *pFacingBitmaps, arena *pTr
 }
 
 static void
-ScaleAndBlitBitmap(bitmap *pDestBitmap, v2 Min, v2 Max, bitmap *pSrcBitmap)
+ScaleAndBlitBitmap(bitmap *pDestBitmap, v2f Min, v2f Max, bitmap *pSrcBitmap)
 {
     if (pSrcBitmap->Pixels == nullptr)
     {
@@ -338,7 +338,7 @@ ScaleAndBlitBitmap(bitmap *pDestBitmap, v2 Min, v2 Max, bitmap *pSrcBitmap)
 }
 
 static void
-ScaleAndBlitCel(bitmap *pDestBitmap, v2 Min, v2 Max, bitmap *pSrcBitmap)
+ScaleAndBlitCel(bitmap *pDestBitmap, v2f Min, v2f Max, bitmap *pSrcBitmap)
 {
     if (pSrcBitmap->Pixels == nullptr)
     {
@@ -403,10 +403,10 @@ ScaleAndBlitCel(bitmap *pDestBitmap, v2 Min, v2 Max, bitmap *pSrcBitmap)
     }
 }
 static void
-DrawHeldTile(bitmap *pDestBitmap, v2 MouseCoords, bitmap *pSrcBitmap)
+DrawHeldTile(bitmap *pDestBitmap, v2f MouseCoords, bitmap *pSrcBitmap)
 {
-    v2 Min = MouseCoords + v2{20.0f, 20.0f};
-    v2 Max = Min + v2{30.0f, 30.0f};
+    v2f Min = MouseCoords + v2f{20.0f, 20.0f};
+    v2f Max = Min + v2f{30.0f, 30.0f};
     ScaleAndBlitBitmap(pDestBitmap, Min, Max, pSrcBitmap);
 }
 
