@@ -257,6 +257,7 @@ typedef struct dev_keys
             game_button_state F10;
             game_button_state Z;
             game_button_state Y;
+            game_button_state C;
             // On Mac we sub in the Command key for Control, and ignore presses on
             //      the literal Control key on the Mac keyboard.
             game_button_state Ctrl;

@@ -12,7 +12,7 @@ WriteFacingBitmapsDirpathToBuffer(player *pPlayer, facing_bitmaps *pFacingBitmap
     mem_idx FacingIdx = (mem_idx)pFacingBitmaps - (mem_idx)pPlayer->FacingBitmaps;
 
     char *Facings[] = {"east", "north", "west", "south"};
-    snprintf(Buffer, STRING_LEN, "player/%s", Facings[FacingIdx]);
+    snprintf(Buffer, NULL_STRING_LEN, "player/%s", Facings[FacingIdx]);
 }
 
 static void
@@ -129,7 +129,7 @@ MakeOsFilepathsList(arena *pTransArena, buffer OsFilenames, int NumFilesFound, c
          NthOsFilename < NumFilesFound;
          ++NthOsFilename)
     {
-        snprintf(pFoundFilepathsCursor->Filepath, STRING_LEN, "%s/%s", Dirname, pOsFilenamesCursor);
+        snprintf(pFoundFilepathsCursor->Filepath, NULL_STRING_LEN, "%s/%s", Dirname, pOsFilenamesCursor);
         ++pFoundFilepathsCursor;
         mem_idx FoundFilenameLen = strlen(pOsFilenamesCursor);
         ++FoundFilenameLen; // null terminator
@@ -163,7 +163,7 @@ UpdateBitmapList(meta_bitmap *pMetaBitmapsList,
                  ++NthFoundFilepath)
             {
                 found_filepath *pCompareWith = pOsFilepaths + NthFoundFilepath;
-                if (strncmp(It->Filepath, pCompareWith->Filepath, STRING_LEN) == 0)
+                if (strncmp(It->Filepath, pCompareWith->Filepath, NULL_STRING_LEN) == 0)
                 {
                     pCompareWith->LoadedYet = true;
                     break;
@@ -207,7 +207,7 @@ LoadTileBitmapsDir(tile_map *pTileMap, arena *pTransArena)
     pTileTypes->ClearButLeaveFilepaths();
 
     buffer OsFilenames;
-    OsFilenames.Size = MAX_TILE_TYPES * STRING_LEN;
+    OsFilenames.Size = MAX_TILE_TYPES * NULL_STRING_LEN;
     OsFilenames.Data = PushArray(pTransArena, u8, OsFilenames.Size);
     int NumFilesFound = 0;
     GetListOfDirContents(&OsFilenames, "tiles", &NumFilesFound);
@@ -243,11 +243,11 @@ LoadPlayerBitmapsDir(player *pPlayer, facing_bitmaps *pFacingBitmaps, arena *pTr
     //      values referring to those indices don't get messed up
     pMetaBitmaps->ClearButLeaveFilepaths();
 
-    char FacingDirpath[STRING_LEN];
+    char FacingDirpath[NULL_STRING_LEN];
     WriteFacingBitmapsDirpathToBuffer(pPlayer, pFacingBitmaps, FacingDirpath);
 
     buffer OsFilenames;
-    OsFilenames.Size = MAX_FACING_BITMAPS * STRING_LEN;
+    OsFilenames.Size = MAX_FACING_BITMAPS * NULL_STRING_LEN;
     OsFilenames.Data = PushArray(pTransArena, u8, OsFilenames.Size);
     int NumFilesFound = 0;
     GetListOfDirContents(&OsFilenames, FacingDirpath, &NumFilesFound);

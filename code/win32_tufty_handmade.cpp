@@ -1102,6 +1102,9 @@ Win32ProcessPendingMessages(win32_state *State, game_controller_input *KeyboardC
                     else if (VKCode == 'Y') {
                         Win32ProcessKeyboardAndMouseMessage(&DevKeys->Y, IsDown);
                     }
+                    else if (VKCode == 'C') {
+                        Win32ProcessKeyboardAndMouseMessage(&DevKeys->C, IsDown);
+                    }
                     else if (VKCode == VK_CONTROL) {
                         Win32ProcessKeyboardAndMouseMessage(&DevKeys->Ctrl, IsDown);
                     }

@@ -14,7 +14,9 @@
 #include "tufty_math.h"
 #include "myrandom.h"
 
-#define STRING_LEN 250
+// 
+
+
 #define MAX_TILE_TYPES 200
 #define TILE_TYPES_ARRAY_LEN (MAX_TILE_TYPES + 1)
 #define MAX_FACING_BITMAPS 10
@@ -25,6 +27,8 @@
 #define NIL 0
 #define PI 3.14159265358f
 #define TWO_PI 6.2831853072f
+#define STRING_LEN
+#define NULL_STRING_LEN 256
 
 static const f32 gBaseTileSideM = 1.4f;
 static const f32 gBaseTileSidePx = 64.0f;
@@ -34,6 +38,7 @@ static const mem_idx gTotalTilesInWorld = (mem_idx)(gTilesInWorldY * gTilesInWor
 static const mem_idx gTilesInWorldNumBytes = gTotalTilesInWorld * sizeof(s32);
 static const f32 gMetersInWorldY = gBaseTileSideM * gTilesInWorldY;
 static const f32 gMetersInWorldX = gBaseTileSideM * gTilesInWorldX;
+static const s32 gEasyFontMaxCharacterSizeInBytes = 300;
 
 // Platform services
 static debug_platform_get_file_size *GetFileSize;
@@ -198,9 +203,25 @@ struct reload_state
     u64 LastWriteTime;
 };
 
+static int
+WriteFormatStringToBuffer(u8 *pBuf, const char *pFormat, va_list Args)
+{
+    // stop. this is the wrong way to do this. we should create the temp buffer
+    //      in the calling function and pass it to this function. this function
+    //      only calls vsnprintf, runs the asserts, and returns bytes written.
+    //      then the calling function runs the memcpy and uses the returned
+    //      bytes written value to fill in string.Len.
+    char Temp[NULL_STRING_LEN];
+    int BytesWritten = vsnprintf(Temp, NULL_STRING_LEN, pFormat, Args);
+    assert(BytesWritten > 0);
+    assert(BytesWritten <= STRING_LEN);
+    memcpy(pBuf, Temp, BytesWritten);
+    return BytesWritten;
+}
+
 struct meta_bitmap
 {
-    char Filepath[STRING_LEN];
+    char Filepath[NULL_STRING_LEN];
     reload_state ReloadState;
     bitmap Bitmap;
 
@@ -241,13 +262,13 @@ struct meta_bitmap
 
 struct found_filepath
 {
-    char Filepath[STRING_LEN];
+    char Filepath[NULL_STRING_LEN];
     b32 LoadedYet;
 };
 
 b32
 DoFilepathsMatch(char *A, char *B) {
-    if(strncmp(A, B, STRING_LEN) == 0) {
+    if(strncmp(A, B, NULL_STRING_LEN) == 0) {
         return(true);
     }
     else {
@@ -498,7 +519,7 @@ struct facing_bitmaps
 
 struct animation
 {
-    char Filepath[STRING_LEN + 1];
+    char Filepath[NULL_STRING_LEN + 1];
     bitmap Cels[MAX_ANIMATION_CELS + 1];
     int MsForCels[MAX_ANIMATION_CELS + 1];
 };
@@ -578,41 +599,49 @@ struct debug_strings
 {
     // Important assumptions:
     //      Slot 0 is always empty
-    //      Slot 1 is always FPS
     //      All strings are stored null-term so that we can work with 
     //          stb_easy_font, but string.Len does not count the null terminator.
-    int Capacity;
-    string *pStrings;
-    int NextEmptySlot;
+    string *pFpsReadoutString;
+
+    int AdHocCapacity;
+    string *pAdHocStrings;
+    int AdHocNextEmptySlot;
+
+    int const NotificationCapacity;
+    int const MaxNotificationStringLen;
+    key_pressed_notification_string *pKeyPressedNotificationStrings;
 
     void
     Clear(void) 
     {
-        pStrings[1] = {};
-        NextEmptySlot = 2;
+        *pFpsReadoutString = {};
+        AdHocNextEmptySlot = 1;
     }
 
+
+
     int
-    Push(arena *pArena, const char *pFormat, ...)
+    PushAdHoc(arena *pArena, const char *pFormat, ...)
     {
         int Slot = 0;
-        if (NextEmptySlot < Capacity) {
-            Slot = NextEmptySlot++;
+        if (AdHocNextEmptySlot < AdHocCapacity) {
+            Slot = AdHocNextEmptySlot++;
         }
         if (Slot) {
-            char Temp[STRING_LEN];
+            pAdHocStrings[Slot].Data = PushArray(pArena, char, NULL_STRING_LEN);
 
             va_list Args;
             va_start(Args, pFormat);
-            int BytesWritten = vsnprintf(Temp, STRING_LEN, pFormat, Args);
+            int BytesWritten = vsnprintf(Temp, NULL_STRING_LEN, pFormat, Args);
             va_end(Args);
             assert(BytesWritten > 0);
-            assert(BytesWritten < STRING_LEN);
+            assert(BytesWritten < NULL_STRING_LEN);
 
-            pStrings[Slot] = {};
-            pStrings[Slot].Len = BytesWritten - 1;
-            pStrings[Slot].Data = PushArray(pArena, char, pStrings[Slot].Len + 1);
-            memcpy(pStrings[Slot].Data, Temp, pStrings[Slot].Len + 1);
+            pAdHocStrings[Slot] = {};
+            pAdHocStrings[Slot].Len = BytesWritten - 1;
+            pAdHocStrings[Slot].Data = PushArray(pArena, char, pAdHocStrings[Slot].Len + 1);
+            memcpy(pAdHocStrings[Slot].Data, Temp, pAdHocStrings[Slot].Len + 1);
+
             return(Slot);
         }
         else {
@@ -621,34 +650,68 @@ struct debug_strings
     }
 
     string
-    Get(int Slot) 
+    GetAdHocString(int Slot) 
     {
-        if (Slot > 0 && Slot < Capacity) {
-            return pStrings[Slot];
+        if (Slot > 0 && Slot < AdHocCapacity) {
+            return pAdHocStrings[Slot];
         }
         else {
-            return pStrings[0];
+            return pAdHocStrings[0];
         }
     }
 
     b32
-    IsStringValid(string *pCheckThisAddress)
+    IsAdHocStringValid(string *pCheckThisAddress)
     {
         // if pCheckThisAddress is the 0th index in
         //      the pStrings array it's not valid
-        if (pCheckThisAddress == pStrings) {
+        if (pCheckThisAddress == pAdHocStrings) {
             return false;
         }
         else {
             return true;
         }
     }
+
+    struct key_pressed_notification_string
+    {
+        string String;
+        u64 FrameCount, FrameDuration;
+    };
+
+    int 
+    PushKeyPressedNotification(arena *pArena, u64 Duration, const char *pFormat, ...)
+    {
+        int Slot = 0;
+        for (int i = 1; i < KeyPressedNotificationCapacity; ++i) {
+            key_pressed_notification_string *pNotification = pKeyPressedNotificationStrings + i;
+            if (pNotification->FrameCount >= pNotification->FrameDuration) {
+                pNotification->FrameCount = 0;
+                pNotification->FrameDuration = Duration;
+                memset(pNotification->String.Data, NULL, NULL_STRING_LEN);
+            }
+
+
+
+
+        }
+
+
+    }
+
+
 };
 
 struct fps_state
 {
     f32 FpsSnaps[30];
     int PrintCounter;
+};
+
+struct camera_state
+{
+    b32 FreeMode;
+    v2f CameraPos;
 };
 
 struct editor_state

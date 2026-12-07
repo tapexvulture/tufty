@@ -350,8 +350,8 @@ DrawPlayerEditor(bitmap *pDestBitmap, game_state *pGameState, arena *pTransArena
     menu_bitmap *pMenuBitmapsCursor = pMenuBitmaps;
     for (int NthFace = 0; NthFace < 4; ++NthFace) {
         arr_meta_bitmap *pMetaBitmaps = &pPlayer->FacingBitmaps[NthFace].MetaBitmaps;
-        char Temp[STRING_LEN];
-        snprintf(Temp, STRING_LEN, "Facing %s", Dirs[NthFace]);
+        char Temp[NULL_STRING_LEN];
+        snprintf(Temp, NULL_STRING_LEN, "Facing %s", Dirs[NthFace]);
         DrawStbFont(pDestBitmap, HeaderTextStart.X, HeaderTextStart.Y, Temp, pTransArena, rgb_color{0.9, 0.9, 0.9, 1}, 2.4);
 
         f32 XDrawCoord = HeaderTextStart.X;
@@ -757,9 +757,9 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena, v2f
 #if 0
     X = 30.0f;
     Y = pBackbuf->Height - 30.0f;
-    char Temp[STRING_LEN];
+    char Temp[NULL_STRING_LEN];
     for (int Step = 0; Step < MAX_UNDO_STEPS; ++Step) {
-        snprintf(Temp, STRING_LEN, "%s %d %s", Step == pUndoState->HeadIdx ? "H" : "", Step, Step == pUndoState->CurrIdx ? "<-" : "");
+        snprintf(Temp, NULL_STRING_LEN, "%s %d %s", Step == pUndoState->HeadIdx ? "H" : "", Step, Step == pUndoState->CurrIdx ? "<-" : "");
         DEBUGDrawText(pBackbuf, X, Y, Temp, pDebugTextArena, color{1, 1, 1, 1});
         Y -= 30.0f;
         if (Y <= 30.0f) {

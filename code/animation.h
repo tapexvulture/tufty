@@ -54,7 +54,7 @@ LoadAnimation(arr_animation *pAnimationArray, const char *pFilepath)
     int BytesPerPixel = 4; // if mode is ASE_MODE_RGBA, bpp == 4
 
     animation *pNewAnimation = pAnimationArray->Animations + NextFreeSlot;
-    strncpy(pNewAnimation->Filepath, pFilepath, STRING_LEN + 1);
+    strncpy(pNewAnimation->Filepath, pFilepath, NULL_STRING_LEN + 1);
 
     // Aseprite indexes from 0; we reserve 0 for NIL
     for (int AsepriteIdx = 0; AsepriteIdx < pAseprite->frame_count; ++AsepriteIdx) {

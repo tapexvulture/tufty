@@ -83,14 +83,6 @@ ShouldAllowPlayerMove(v2f Player)
     }
 }
 
-// static f32 
-// MetersToTileSpace(f32 Meters)
-// {
-//     f32 Result = Meters / gBaseTileSideM;
-//     return Result;
-// }
-//
-
 enum start_pos
 {
     START_EAST,
@@ -196,9 +188,9 @@ UpdateFpsStateAndPushString(arena *pArena, debug_strings *pDebugStrings, fps_sta
 
     s32 AvgInt = RoundF32ToS32(AvgFloat);
     mem_idx BytesNeeded = snprintf(NULL, 0, "%d FPS", AvgInt);
-    pDebugStrings->pStrings[1].Data = PushArray(pArena, char, BytesNeeded+1);
-    snprintf(pDebugStrings->pStrings[1].Data, BytesNeeded+1, "%d FPS", AvgInt);
-    pDebugStrings->pStrings[1].Len = BytesNeeded;
+    pDebugStrings->pAdHocStrings[1].Data = PushArray(pArena, char, BytesNeeded+1);
+    snprintf(pDebugStrings->pAdHocStrings[1].Data, BytesNeeded+1, "%d FPS", AvgInt);
+    pDebugStrings->pAdHocStrings[1].Len = BytesNeeded;
 }
 
 static hsv_color
@@ -305,13 +297,13 @@ HsvToRgb(hsv_color Hsv)
 static void
 DrawDebugText(bitmap *pWrappedOsFramebuf, arena *pArena, debug_strings *pDebugStrings)
 {
-    string FpsString = pDebugStrings->Get(1);
+    string FpsString = pDebugStrings->GetAdHocString(1);
     DrawStbFont(pWrappedOsFramebuf, (pWrappedOsFramebuf->Width * 0.9f), 30.0f, 
                 FpsString.Data, pArena, rgb_color{0.9f, 0.2f, 0.5f, 1.0f});
 
     int Height = 0;
-    for (int Slot = 2; Slot < pDebugStrings->NextEmptySlot; ++Slot) {
-        string String = pDebugStrings->Get(Slot);
+    for (int Slot = 1; Slot < pDebugStrings->AdHocNextEmptySlot; ++Slot) {
+        string String = pDebugStrings->GetAdHocString(Slot);
         Height += stb_easy_font_height(String.Data);
     }
 
@@ -326,8 +318,8 @@ DrawDebugText(bitmap *pWrappedOsFramebuf, arena *pArena, debug_strings *pDebugSt
     f32 GoldenRatioStep = TWO_PI * 0.61803398874;
     rgb_color Rgb = {1.0f, 0, 0, 1.0f};
     hsv_color Hsv = RgbToHsv(Rgb);
-    for (int i = 2; i < pDebugStrings->NextEmptySlot; ++i) {
-        string String = pDebugStrings->Get(i);
+    for (int i = 2; i < pDebugStrings->AdHocNextEmptySlot; ++i) {
+        string String = pDebugStrings->GetAdHocString(i);
         DrawStbFont(pWrappedOsFramebuf, 30.0f, Y, 
                     String.Data, pArena, Rgb, Scale);
         Hsv.H += GoldenRatioStep;
@@ -468,10 +460,27 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         // @StartPos
         pPlayer->Pos = GetStartPos(START_NORTH_WEST);
 
-// DEBUG TEXT
-        int MaxDebugStrings = 100;
-        pGameState->EditorState.DebugStrings.pStrings = PushArray(pWorldArena, string, MaxDebugStrings);
-        pGameState->EditorState.DebugStrings.Capacity = MaxDebugStrings;
+// DEBUG STRINGS
+        debug_strings *pDebugStrings = &pGameState->EditorState.DebugStrings; 
+
+        // Fps readout
+        pDebugStrings->pFpsReadoutString = PushStruct(pWorldArena, string);
+
+        // Ad hoc debug strings
+        int MaxAdHocStrings = 20;
+        
+        // MaxAdHocStrings + 1 because 0 slot is always null
+        pDebugStrings->pAdHocStrings = PushArray(pWorldArena, string, MaxAdHocStrings + 1);
+        pDebugStrings->AdHocCapacity = MaxAdHocStrings;
+
+        // Notifications indicating a key was pressed
+        int MaxNotifications = 10;
+        pDebugStrings->pKeyPressedNotificationStrings = PushArray(pWorldArena, key_pressed_notification_string, MaxNotifications + 1);
+        pDebugStrings->NotificationCapacity = MaxNotifications + 1;
+        for (int i = 1; i <= MaxNotifications; ++i) {
+            pDebugStrings->pKeyPressedNotificationStrings.String.Data = PushArray(pWorldArena, u8, NULL_STRING_LEN + 1);
+        }
+
         pGameState->EditorState.DebugStrings.Clear();
 
         Memory->IsInitialized = true;
@@ -730,11 +739,11 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     UpdateFpsStateAndPushString(pTransArena, pDebugStrings, &pGameState->EditorState.FpsState, Input->Fps);
 
     v2i PlayerTileCoords = {(s32)(pPlayer->Pos.X / gBaseTileSideM), (s32)(pPlayer->Pos.Y / gBaseTileSideM)}; 
-    pDebugStrings->Push(pTransArena, "Player Tile X = %d\nPlayer Tile Y = %d", PlayerTileCoords.X, PlayerTileCoords.Y);
+    pDebugStrings->PushAdHoc(pTransArena, "Player Tile X = %d\nPlayer Tile Y = %d", PlayerTileCoords.X, PlayerTileCoords.Y);
     v2i CameraTileCoords = {(s32)CameraTileXFloat, (s32)CameraTileYFloat};
-    pDebugStrings->Push(pTransArena, "Camera Tile X = %d\nCamera Tile Y = %d", CameraTileCoords.X, CameraTileCoords.Y);
-    pDebugStrings->Push(pTransArena, "Mouse Tile X = %d\nMouse Tile Y = %d", MouseTileCoords.X, MouseTileCoords.Y);
-    pDebugStrings->Push(pTransArena, "TACO REDPANDA BOOK HAPPY YAY");
+    pDebugStrings->PushAdHoc(pTransArena, "Camera Tile X = %d\nCamera Tile Y = %d", CameraTileCoords.X, CameraTileCoords.Y);
+    pDebugStrings->PushAdHoc(pTransArena, "Mouse Tile X = %d\nMouse Tile Y = %d", MouseTileCoords.X, MouseTileCoords.Y);
+    pDebugStrings->PushAdHoc(pTransArena, "TACO REDPANDA BOOK HAPPY YAY");
 
     DrawDebugText(&WrappedOsFramebuf, pTransArena, pDebugStrings);
 /************************* @MainEnd **************************/
