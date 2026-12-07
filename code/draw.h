@@ -52,8 +52,7 @@ DrawSimpleRect_(bitmap *pDestBitmap,
 static void
 DrawSimpleRect(bitmap *pDestBitmap,
                v2f Min, v2f Max,
-               f32 R, f32 G, f32 B, f32 Alpha = 0.5f,
-               b32 Outline = false)
+               f32 R, f32 G, f32 B)
 {
     s32 MinX = RoundF32ToS32(Min.X);
     s32 MinY = RoundF32ToS32(Min.Y);
@@ -290,7 +289,7 @@ DrawFilepathTooltip(bitmap *pDestBitmap, arena *pDebugTextArena,
         TooltipMin.X -= TooltipWidth;
     }
     v2f TooltipMax = TooltipMin + v2f{TooltipWidth, 30.0f};
-    DrawSimpleRect(pDestBitmap, TooltipMin, TooltipMax, 1, 1, 0.88f, 0.75f);
+    DrawSpecialRect(pDestBitmap, TooltipMin, TooltipMax, rgb_color{1, 1, 0.88f, 0.75f}, rgb_color{0, 0, 0, 0});
     DrawStbFont(pDestBitmap, TooltipMin.X + 5.0f, TooltipMin.Y + 6.0f, 
                   pHoveredBitmap->Filepath, pDebugTextArena, rgb_color{0, 0, 0, 1}, 2.0f);
 }
@@ -417,7 +416,7 @@ DrawPlayerEditor(bitmap *pDestBitmap, game_state *pGameState, arena *pTransArena
 
     cursor_state *pCursorState = &pGameState->EditorState.CursorState;
     UpdateCursorStateHoveredFrames(pCursorState);
-    // Highlight hovered tile and draw tooltip filepath text
+    // Hilight hovered tile and draw tooltip filepath text
     if (pMenuHovered != nullptr) {
         v2f OutlineMin = {pMenuHovered->TileMin.X-1, pMenuHovered->TileMin.Y-1};
         v2f OutlineMax = {pMenuHovered->TileMax.X+1, pMenuHovered->TileMax.Y+1};
@@ -519,7 +518,7 @@ DrawPlayerEditor(bitmap *pDestBitmap, game_state *pGameState, arena *pTransArena
 }
 
 static undo_step
-DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena)
+DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena, v2f MostTile)
 {
     editor_state *pEditorState = &pGameState->EditorState;
     undo_state *pUndoState = &pEditorState->UndoState;
@@ -647,7 +646,7 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena)
             // Else if they clicked in the tilemap
             else if (InBackbuf && !InBrowser) {
                 // Figure out which tile they clicked on
-                v2f TileAsV2 = GetTileCoordsFromMouseCoords(pTileMap->TileSideInPixels);
+                v2i TileAsV2 = GetTileCoordsFromMouseCoords(pGameState->ZoomLevel, MostTile);
                 // NOTE: We are getting these from the temp this frame state struct instead of the tilemap. don't forget!!!
                 int HoveredIdx = Get1DTileCoordFrom2DCoord(gTilesInWorldX, TileAsV2);
                 s32 TileValue = GetTileValueFrom1DCoord(pThisFrameState->TileValues, HoveredIdx);
@@ -695,11 +694,13 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena)
     // Drawing
 
     if (InBackbuf == true && InBrowser == false) {
-        v2f TileCoords = GetTileCoordsFromMouseCoords(pTileMap->TileSideInPixels);
-        v2f TileMin = {TileCoords.X *pTileMap->TileSideInPixels, TileCoords.Y *pTileMap->TileSideInPixels};
-        v2f TileMax = TileMin + v2f{pTileMap->TileSideInPixels, pTileMap->TileSideInPixels};
-        v2f OutlineMin = {TileMin.X+1, TileMin.Y+1};
-        v2f OutlineMax = {TileMax.X-1, TileMax.Y-1};
+        v2i RawTileCoords = GetTileCoordsFromMouseCoords(pGameState->ZoomLevel, MostTile);
+        f32 TileSidePx = GetTileSideForZoomLevel(pGameState->ZoomLevel);
+        v2f HilightTileMin = {TileSidePx * (RawTileCoords.X - MostTile.X),
+                                TileSidePx * (RawTileCoords.Y - MostTile.Y)};
+        v2f HilightTileMax = HilightTileMin + v2f{TileSidePx, TileSidePx};
+        v2f OutlineMin = {HilightTileMin.X + 1, HilightTileMin.Y + 1};
+        v2f OutlineMax = {HilightTileMax.X + 1, HilightTileMax.Y + 1};
         DrawSpecialRect(pBackbuf, OutlineMin, OutlineMax, rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
     }
 
@@ -709,12 +710,12 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena)
         DrawHeldTile(pBackbuf, MouseCoords, &pHeldTile->Bitmap);
     }
     if (pCursorState->PrimaryMode == PAINTING && InBrowser == false && pHeldTile->IsPresent()) {
-        v2f TileAsV2 = GetTileCoordsFromMouseCoords(pTileMap->TileSideInPixels);
+        v2i TileAsV2 = GetTileCoordsFromMouseCoords(pGameState->ZoomLevel, MostTile);
         int HoveredIdx = Get1DTileCoordFrom2DCoord(gTilesInWorldX, TileAsV2);
         SetTileValue(pThisFrameState->TileValues, HoveredIdx, pCursorState->HeldSlot);
     }
     else if (pCursorState->SecondaryMode == PAINTING && InBrowser == false) {
-        v2f TileAsV2 = GetTileCoordsFromMouseCoords(pTileMap->TileSideInPixels);
+        v2i TileAsV2 = GetTileCoordsFromMouseCoords(pGameState->ZoomLevel, MostTile);
         int HoveredIdx = Get1DTileCoordFrom2DCoord(gTilesInWorldX, TileAsV2);
         SetTileValue(pThisFrameState->TileValues, HoveredIdx, 0);
     }

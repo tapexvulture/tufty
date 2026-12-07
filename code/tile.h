@@ -26,20 +26,30 @@ SearchAndReplaceTileValue(tile_map *pTileMap, s32 GetsReplaced, s32 ReplaceWith)
 }
 
 static int
-Get1DTileCoordFrom2DCoord(int NumCols, v2f CoordIn2D)
+Get1DTileCoordFrom2DCoord(int NumCols, v2i CoordIn2D)
 {
     assert(CoordIn2D.X >= 0);
     assert(CoordIn2D.Y >= 0);
-    int Result = (int)CoordIn2D.Y * gTilesInWorldX + (int)CoordIn2D.X;
+    int Result = CoordIn2D.Y * gTilesInWorldX + CoordIn2D.X;
     return Result;
 }
 
-static v2f
-GetTileCoordsFromMouseCoords(f32 TileSideInPixels)
+static f32
+GetTileSideForZoomLevel(s32 ZoomLevel)
 {
-    v2f Result = {};
-    Result.X = (f32)(gpMouse->X / (s32)TileSideInPixels);
-    Result.Y = (f32)(gpMouse->Y / (s32)TileSideInPixels);
+    assert(-2 <= ZoomLevel && 2 >= ZoomLevel);
+    f32 Result = (f32)(16 << (ZoomLevel + 2));
+    return Result;
+}
+
+static v2i
+GetTileCoordsFromMouseCoords(s32 ZoomLevel, v2f MostTile)
+{
+    v2i Result = {};
+    f32 TileSidePx = GetTileSideForZoomLevel(ZoomLevel);
+    Result.X = MostTile.X + gpMouse->X / TileSidePx;
+    Result.Y = MostTile.Y + gpMouse->Y / TileSidePx;
+    
     return Result;
 }
 
@@ -57,11 +67,4 @@ GetTileTypePointer(const tile_map *pTileMap, int Slot)
     return pResult;
 }
 
-static f32
-GetTileSideForZoomLevel_Px(s32 ZoomLevel)
-{
-    assert(-2 <= ZoomLevel && 2 >= ZoomLevel);
-    f32 Result = (f32)(16 << (ZoomLevel + 2));
-    return Result;
-}
 

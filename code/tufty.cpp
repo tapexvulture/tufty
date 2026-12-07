@@ -427,13 +427,13 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         pTileMap->TileValues = PushArray(&pTileMap->TileValuesArena, s32, gTotalTilesInWorld);
 
         // Randomly assign tile values as test; tiles have 1/3 chance of being a tile
-        for (int NthTile = 0; NthTile < gTotalTilesInWorld; ++NthTile) {
-            if (RandomF64InRange(&pGameState->RandomSeries, 0.0, 1.0) <= 0.33f) {
-                pTileMap->TileValues[NthTile] = 
-                    RandomS32InRange(&pGameState->RandomSeries, 1, 
-                                     CountBitmaps(pTileMap->TileTypes.Data, pTileMap->TileTypes.Capacity));
-            }
-        }
+        // for (int NthTile = 0; NthTile < gTotalTilesInWorld; ++NthTile) {
+        //     if (RandomF64InRange(&pGameState->RandomSeries, 0.0, 1.0) <= 0.33f) {
+        //         pTileMap->TileValues[NthTile] = 
+        //             RandomS32InRange(&pGameState->RandomSeries, 1, 
+        //                              CountBitmaps(pTileMap->TileTypes.Data, pTileMap->TileTypes.Capacity));
+        //     }
+        // }
 
 // UNDO
         pUndoState->UndoStepsArr[0] = PushNewUndoStep(&pUndoState->UndoStepsArena);
@@ -466,7 +466,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         ActuallyLoadBitmap(pGameState->pBagel);
 
         // @StartPos
-        pPlayer->Pos = GetStartPos(START_NORTH_EAST);
+        pPlayer->Pos = GetStartPos(START_NORTH_WEST);
 
 // DEBUG TEXT
         int MaxDebugStrings = 100;
@@ -610,8 +610,10 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     // Underlayer
     DrawSimpleRect_(&WrappedOsFramebuf, v2f{0, 0}, v2f{(f32)WrappedOsFramebuf.Width, (f32)WrappedOsFramebuf.Height}, 0.5f, 0.55f, 0.6f);
 
-    f32 TileSidePx = GetTileSideForZoomLevel_Px(pGameState->ZoomLevel);
+    f32 TileSidePx = GetTileSideForZoomLevel(pGameState->ZoomLevel);
     
+
+// @RenderTiles
     // Clamp camera
     v2f CameraPosInWorldPx = (TileSidePx / gBaseTileSideM) * pPlayer->Pos;
     v2f OffsetCameraWorldPxBy = ComputeCameraOffset(pPlayer->Pos, TileSidePx);
@@ -637,25 +639,24 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     s32 DrawOffsetY = RoundF32ToS32(OffsetInUpmostTile_Px);
     f32 MinusDrawOffsetY = -DrawOffsetY;
 
+    v2f MostTile = {LeftmostTileFloat, UpmostTileFloat};
+
     // Mouse position
-    v2i MouseTileCoords = {(s32)(LeftmostTileFloat + gpMouse->X / TileSidePx), 
-                           (s32)(UpmostTileFloat + gpMouse->Y / TileSidePx)};
-    f32 MouseTileFloat = LeftmostTileFloat + gpMouse->X / TileSidePx;
-    MouseTileCoords.X = (s32)MouseTileFloat;
+    v2i MouseTileCoords = GetTileCoordsFromMouseCoords(pGameState->ZoomLevel, MostTile);
 
     s32 TilesToDrawX = (s32)ceilf(TilesToDrawXFloat + OffsetInLeftmostTile);
     s32 TilesToDrawY = (s32)ceilf(TilesToDrawYFloat + OffsetInUpmostTile);
 
-    for (int Y = 0; Y <= TilesToDrawY; ++Y) {
+    for (int Y = 0; Y < TilesToDrawY; ++Y) {
         s32 YTileCoord = UpmostTile + Y;
-        for (int X = 0; X <= TilesToDrawX; ++X) {
+        f32 DestYMin = (f32)MinusDrawOffsetY + Y * TileSidePx;
+        for (int X = 0; X < TilesToDrawX; ++X) {
             s32 XTileCoord = LeftmostTile + X;
-            v2f TileCoords = {(f32)XTileCoord, (f32)YTileCoord};
+            v2i TileCoords = {XTileCoord, YTileCoord};
             int Tile1D = Get1DTileCoordFrom2DCoord(gTilesInWorldX, TileCoords);
             s32 TileValue = GetTileValueFrom1DCoord(pTileMap->TileValues, Tile1D);
             if (TileValue > 0) {
                 f32 DestXMin = (f32)MinusDrawOffsetX + X * TileSidePx;
-                f32 DestYMin = (f32)MinusDrawOffsetY + Y * TileSidePx;
                 v2f DestMin = {DestXMin, DestYMin};
                 v2f DestMax = DestMin + v2f{TileSidePx, TileSidePx};
                 meta_bitmap *pMetaBmp = pTileMap->TileTypes.Get(TileValue);
@@ -665,10 +666,23 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         }
     }
 
-
     if (pGameState->EditorState.WhichEditor == TILE)
     {
-        undo_step Result = DrawTileEditor(&WrappedOsFramebuf, pGameState, pTransArena);
+        // Horizontal gridlines
+        for (int Y = 0; Y < TilesToDrawY; ++Y) {
+            v2f Min = {0, MinusDrawOffsetY + Y * TileSidePx};
+            v2f Max = {(f32)WrappedOsFramebuf.Width, Min.Y + 1};
+            DrawSimpleRect(&WrappedOsFramebuf, Min, Max, 0, 0, 0);
+        }
+
+        // Vertical gridlines
+        for (int X = 0; X < TilesToDrawX; ++X) {
+            v2f Min = {MinusDrawOffsetX + X * TileSidePx, 0};
+            v2f Max = {Min.X + 1, (f32)WrappedOsFramebuf.Height};
+            DrawSimpleRect(&WrappedOsFramebuf, Min, Max, 0, 0, 0);
+        }
+
+        undo_step Result = DrawTileEditor(&WrappedOsFramebuf, pGameState, pTransArena, MostTile);
         UpdateTileMapAfterEditorExit(pTileMap, Result);
     }
     else if (pGameState->EditorState.WhichEditor == PLAYER)
@@ -684,8 +698,9 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         v2f ScreenCenter = v2f{RES_X * 0.5f, RES_Y * 0.5f};
         v2f PlayerRawScreenCoords = {ScreenCenter.X - OffsetCameraWorldPxBy.X,
                                      ScreenCenter.Y - OffsetCameraWorldPxBy.Y};
-        s32 PlayerRelTileX = FloorF32ToS32((PlayerRawScreenCoords.X - MinusDrawOffsetX) / TileSidePx);
-        s32 PlayerRelTileY = FloorF32ToS32((PlayerRawScreenCoords.Y - MinusDrawOffsetY) / TileSidePx);
+        s32 PlayerRelTileX = (s32)((PlayerRawScreenCoords.X - MinusDrawOffsetX) / TileSidePx);
+        s32 PlayerRelTileY = (s32)((PlayerRawScreenCoords.Y - MinusDrawOffsetY) / TileSidePx);
+
         v2f HighlightTile = v2f{MinusDrawOffsetX + TileSidePx * (f32)PlayerRelTileX,
                                 MinusDrawOffsetY + TileSidePx * (f32)PlayerRelTileY};
         v2f HighlightTileMax = HighlightTile + v2f{TileSidePx, TileSidePx}; 
@@ -718,7 +733,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     pDebugStrings->Push(pTransArena, "Player Tile X = %d\nPlayer Tile Y = %d", PlayerTileCoords.X, PlayerTileCoords.Y);
     v2i CameraTileCoords = {(s32)CameraTileXFloat, (s32)CameraTileYFloat};
     pDebugStrings->Push(pTransArena, "Camera Tile X = %d\nCamera Tile Y = %d", CameraTileCoords.X, CameraTileCoords.Y);
-    pDebugStrings->Push(pTransArena, "Mouse Tile X = %d\nMouseTileY = %d", MouseTileCoords.X, MouseTileCoords.Y);
+    pDebugStrings->Push(pTransArena, "Mouse Tile X = %d\nMouse Tile Y = %d", MouseTileCoords.X, MouseTileCoords.Y);
     pDebugStrings->Push(pTransArena, "TACO REDPANDA BOOK HAPPY YAY");
 
     DrawDebugText(&WrappedOsFramebuf, pTransArena, pDebugStrings);
