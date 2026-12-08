@@ -720,17 +720,13 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena, v2f
         SetTileValue(pThisFrameState->TileValues, HoveredIdx, 0);
     }
 
-    // static fading_text PushedText = {"Pushed", 1300.0f, pBackbuf->Height - 360.0f, 100, 100};
-    // DEBUGDrawFadingText(pBackbuf, &PushedText, pDebugTextArena);
-    static fading_text UndoText = {"Undo", 1300.0f, pBackbuf->Height - 210.0f, 100, 100};
-    DEBUGDrawFadingText(pBackbuf, &UndoText, pTransArena);
-    static fading_text RedoText = {"Redo", 1300.0f, pBackbuf->Height - 60.0f, 100, 100};
-    DEBUGDrawFadingText(pBackbuf, &RedoText, pTransArena);
-
+    // If the user made a change to the tile map, store the current state 
+    //      and increment the undo head
     if (ShouldPushUndoStep(*pLastFrameState, *pThisFrameState)) {
         IncrementUndoHead(pUndoState, *pThisFrameState);
-        // PushedText.FrameCount = 0;
     }
+    // Otherwise, if the user pushed Redo key combo, try that and if it was valid
+    //      draw a fading notification on screen
     else if (gpDevKeys->Ctrl.EndedDown && 
              gpDevKeys->Y.EndedDown && 
              gpDevKeys->Y.HalfTransitionCount == 1) {
@@ -738,9 +734,10 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena, v2f
             if (IsRedoStepValid(pUndoState, ProspectiveStep)) {
                 int NewStep = ProspectiveStep;
                 pThisFrameState = UndoRedoAndGetTheStep(pUndoState, NewStep);
-                RedoText.FrameCount = 0;
+                pGameState->EditorState.DebugStrings.PushNotification(1.0f, "Redo");
             }
     }
+    // As above but for undo
     else if (gpDevKeys->Ctrl.EndedDown && 
              gpDevKeys->Z.EndedDown && 
              gpDevKeys->Z.HalfTransitionCount == 1) {
@@ -748,7 +745,7 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena, v2f
             if (IsUndoStepValid(pUndoState, ProspectiveStep)) {
                 int NewStep = ProspectiveStep;
                 pThisFrameState = UndoRedoAndGetTheStep(pUndoState, NewStep);
-                UndoText.FrameCount = 0;
+                pGameState->EditorState.DebugStrings.PushNotification(1.0f, "Undo");
             }
     }
 

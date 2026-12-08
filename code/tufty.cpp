@@ -286,48 +286,69 @@ HsvToRgb(hsv_color Hsv)
 }
 
 static void
-DrawDebugText(bitmap *pWrappedOsFramebuf, arena *pArena, debug_strings *pDebugStrings)
+DrawDebugText(bitmap *pWrappedOsFramebuf, arena *pTempArena, debug_strings *pDebugStrings)
 {
+    // Draw fps readout
     DrawStbFont(pWrappedOsFramebuf, (pWrappedOsFramebuf->Width * 0.9f), 30.0f, 
-                pDebugStrings->FpsReadoutString.Data, pArena, rgb_color{0.9f, 0.2f, 0.5f, 1.0f});
+                pDebugStrings->FpsReadoutString.Data, pTempArena, rgb_color{0.9f, 0.2f, 0.5f, 1.0f});
 
-    int Height = 0;
+    // Draw ad hoc debug strings
+    int AdHocStringsHeight = 0;
     for (int Slot = 1; Slot < pDebugStrings->AdHocNextEmptySlot; ++Slot) {
         string *pString = pDebugStrings->GetAdHocString(Slot);
-        Height += stb_easy_font_height(pString->Data);
+        AdHocStringsHeight += stb_easy_font_height(pString->Data);
     }
 
-    f32 Scale = 3.5f;
-    if (Height > RES_Y) {
-        Scale *= RES_Y / Height;
+    f32 AdHocScale = 3.5f;
+    if (AdHocStringsHeight > pWrappedOsFramebuf->Height) {
+        AdHocScale *= pWrappedOsFramebuf->Height / AdHocStringsHeight;
     }
 
-    f32 LineSpacing = stb_easy_font_height("\n") * Scale;
+    f32 AdHocLineSpacing = stb_easy_font_height("\n") * AdHocScale;
 
-    f32 Y = 30;
+    f32 AdHocX = pWrappedOsFramebuf->Width * 0.025f;
+    f32 AdHocY = pWrappedOsFramebuf->Height * 0.025f;
     f32 GoldenRatioStep = TWO_PI * 0.61803398874;
     rgb_color Rgb = {1.0f, 0, 0, 1.0f};
     hsv_color Hsv = RgbToHsv(Rgb);
-    for (int i = 2; i < pDebugStrings->AdHocNextEmptySlot; ++i) {
+    for (int i = 1; i < pDebugStrings->AdHocNextEmptySlot; ++i) {
         string *pString = pDebugStrings->GetAdHocString(i);
-        DrawStbFont(pWrappedOsFramebuf, 30.0f, Y, 
-                    pString->Data, pArena, Rgb, Scale);
+        DrawStbFont(pWrappedOsFramebuf, AdHocX, AdHocY, pString->Data, pTempArena, Rgb, AdHocScale);
         Hsv.H += GoldenRatioStep;
         if (Hsv.H > TWO_PI) {
             Hsv.H -= TWO_PI;
         }
         Rgb = HsvToRgb(Hsv);
-        Y += LineSpacing;
+        AdHocY += AdHocLineSpacing;
         for (int i = 0; i < pString->Len; ++i) {
             if (pString->Data[i] == '\n') {
-                Y += LineSpacing;
+                AdHocY += AdHocLineSpacing;
             }
+        }
+    }
+
+    // Draw notification strings, which just indicate an event occurred, e.g., undo/redo.
+    //      Unlike with ad hoc strings, we assume these will never exceed the buffer 
+    //      height with our usual font drawing scale and do not do anything to ensure 
+    //      we don't draw off the edge of the screen.
+    f32 NotificationScale = 3.5f;
+    f32 NotificationLineSpacing = stb_easy_font_height("\n") * NotificationScale;
+    v2f NotificationOrigin = {pWrappedOsFramebuf->Width * 0.9f, pWrappedOsFramebuf->Height * 0.95f};
+    f32 NotificationY = NotificationOrigin.Y;
+
+    for (int i = 1; i < pDebugStrings->NotificationCapacity; ++i) {
+        key_pressed_notification_string *pNotification = pDebugStrings->GetNotification(i);
+        if (pDebugStrings->IsNotificationStringValid(pNotification)) {
+            f32 Opacity = pNotification->Elapsed / pNotification->Duration;
+            DrawStbFont(pWrappedOsFramebuf, NotificationOrigin.X, NotificationY, 
+                        pNotification->String.Data, pTempArena, rgb_color{1.0f, 1.0f, 1.0f, Opacity});
+            NotificationY -= NotificationLineSpacing;
         }
     }
 }
 
 static void
-PrepForNewFrame(arena *pTransArena, game_state *pGameState, f32 NewFpsReading)
+PrepForNewFrame(arena *pTransArena, game_state *pGameState, f32 NewFpsReading, f32 dtForFrame)
 {
 // Transient arena
     // Reset the transient arena
@@ -362,7 +383,7 @@ PrepForNewFrame(arena *pTransArena, game_state *pGameState, f32 NewFpsReading)
     snprintf(pDebugStrings->FpsReadoutString.Data, PrintBytesNeeded, "%d FPS", FpsAvgIntForPrint);
 
 // Debug strings stuff to do on every frame
-    pGameState->EditorState.DebugStrings.PrepForNewFrame();
+    pGameState->EditorState.DebugStrings.PrepForNewFrame(dtForFrame);
 }
 
 // Resolution of backbuffer or framebuffer is 1920 x 1080
@@ -410,9 +431,9 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
         // Tiles
         //
-        // Tiles::Meta bitmaps data (e.g., filepath, reload state...)
+        // Meta bitmaps data (e.g., filepath, reload state...)
         pTileMap->TileTypes.Data = PushArray(pWorldArena, meta_bitmap, MAX_TILE_TYPES);
-        // Tiles::Bitmaps for tiles
+        // Bitmaps for tiles
         InitSubArena(&pTileMap->TileTypes.PixelsArena, pWorldArena, Megabytes(4));
 
         // Tiles::s32 values for tiles that say e.g. tile is grass, tree, etc
@@ -501,7 +522,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
         // Notifications indicating a key was pressed
         int MaxNotifications = 10;
-        pDebugStrings->pNotificationStrings = PushArray(pWorldArena, debug_strings::key_pressed_notification_string, MaxNotifications + 1);
+        pDebugStrings->pNotificationStrings = PushArray(pWorldArena, key_pressed_notification_string, MaxNotifications + 1);
         pDebugStrings->NotificationCapacity = MaxNotifications + 1; // So that we can still have MaxNotifications but have
                                                                     //      first slot always be null
         for (int i = 1; i < MaxNotifications + 1; ++i) {
@@ -514,7 +535,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     
  /************************* @MainBegin **************************/
 
-    PrepForNewFrame(pTransArena, pGameState, Input->Fps);
+    PrepForNewFrame(pTransArena, pGameState, Input->Fps, Input->dtForFrame);
     // Bitmap reloading notes:
     //      We have the following objectives:
     //          1. Be able to immediately add bitmaps to the game
@@ -739,7 +760,6 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         v2f PlayerMax = PlayerMin + v2f{TileSidePx, TileSidePx};
 
         ScaleAndBlitCel(&WrappedOsFramebuf, PlayerMin, PlayerMax, pToDraw);
-
     }
 
     // Note MoveDown is the "S" key

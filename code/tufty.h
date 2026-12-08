@@ -588,6 +588,12 @@ struct string
     char *Data;
 };
 
+struct key_pressed_notification_string
+{
+    string String;
+    f32 Elapsed, Duration;
+};
+
 struct debug_strings
 {
     // Important assumptions:
@@ -600,20 +606,15 @@ struct debug_strings
     string *pAdHocStrings;
     int AdHocNextEmptySlot;
 
-    struct key_pressed_notification_string
-    {
-        string String;
-        u64 FrameCount, FrameDuration;
-    };
     int NotificationCapacity;
     key_pressed_notification_string *pNotificationStrings;
 
     void
-    PrepForNewFrame(void) 
+    PrepForNewFrame(f32 dtForFrame) 
     {
         AdHocNextEmptySlot = 1;
         for (int i = 1; i < NotificationCapacity; ++i) {
-            ++pNotificationStrings[i].FrameCount;
+            pNotificationStrings[i].Elapsed += dtForFrame;
         }
     }
 
@@ -667,14 +668,14 @@ struct debug_strings
     }
 
     int 
-    PushNotification(arena *pArena, u64 Duration, const char *pFormat, ...)
+    PushNotification(f32 Duration, const char *pFormat, ...)
     {
         int Slot = 0;
         for (int i = 1; i < NotificationCapacity; ++i) {
             key_pressed_notification_string *pNotification = pNotificationStrings + i;
-            if (pNotification->FrameCount > pNotification->FrameDuration) {
-                pNotification->FrameCount = 0;
-                pNotification->FrameDuration = Duration;
+            if (pNotification->Elapsed >= pNotification->Duration) {
+                pNotification->Elapsed = 0;
+                pNotification->Duration = Duration;
                 Slot = i;
                 break;
             }
@@ -710,7 +711,7 @@ struct debug_strings
         if (pToCheck == pNotificationStrings) {
             Result = false;
         }
-        if (pToCheck->FrameCount > pToCheck->FrameDuration) {
+        if (pToCheck->Elapsed > pToCheck->Duration) {
             Result = false;
         }
         return Result;
