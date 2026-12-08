@@ -173,24 +173,15 @@ GetStartPos(start_pos StartPos)
     return Result;
 }
 
-static void
-UpdateFpsStateAndPushString(arena *pArena, debug_strings *pDebugStrings, fps_state *pFpsState, f32 NewFpsReading)
+static f32
+ComputeRollingFpsAvg(fps_state const *pFpsState)
 {
-    pFpsState->FpsSnaps[pFpsState->PrintCounter] = NewFpsReading;
-    ++pFpsState->PrintCounter;
-    f32 AvgFloat = 0;
-    for (int i = 0; i < ArrayCount(pFpsState->FpsSnaps); ++i) {
-        AvgFloat += pFpsState->FpsSnaps[i] / ArrayCount(pFpsState->FpsSnaps);
+    f32 Avg = 0;
+    f32 NumberOfSnaps = (f32)ArrayCount(pFpsState->FpsSnaps);
+    for (int i = 0; i < NumberOfSnaps; ++i) {
+        Avg += pFpsState->FpsSnaps[i] / NumberOfSnaps;
     }
-    if (pFpsState->PrintCounter == ArrayCount(pFpsState->FpsSnaps)) {
-        pFpsState->PrintCounter = 0;
-    }
-
-    s32 AvgInt = RoundF32ToS32(AvgFloat);
-    mem_idx BytesNeeded = snprintf(NULL, 0, "%d FPS", AvgInt);
-    pDebugStrings->pAdHocStrings[1].Data = PushArray(pArena, char, BytesNeeded+1);
-    snprintf(pDebugStrings->pAdHocStrings[1].Data, BytesNeeded+1, "%d FPS", AvgInt);
-    pDebugStrings->pAdHocStrings[1].Len = BytesNeeded;
+    return Avg;
 }
 
 static hsv_color
@@ -297,14 +288,13 @@ HsvToRgb(hsv_color Hsv)
 static void
 DrawDebugText(bitmap *pWrappedOsFramebuf, arena *pArena, debug_strings *pDebugStrings)
 {
-    string FpsString = pDebugStrings->GetAdHocString(1);
     DrawStbFont(pWrappedOsFramebuf, (pWrappedOsFramebuf->Width * 0.9f), 30.0f, 
-                FpsString.Data, pArena, rgb_color{0.9f, 0.2f, 0.5f, 1.0f});
+                pDebugStrings->FpsReadoutString.Data, pArena, rgb_color{0.9f, 0.2f, 0.5f, 1.0f});
 
     int Height = 0;
     for (int Slot = 1; Slot < pDebugStrings->AdHocNextEmptySlot; ++Slot) {
-        string String = pDebugStrings->GetAdHocString(Slot);
-        Height += stb_easy_font_height(String.Data);
+        string *pString = pDebugStrings->GetAdHocString(Slot);
+        Height += stb_easy_font_height(pString->Data);
     }
 
     f32 Scale = 3.5f;
@@ -319,21 +309,60 @@ DrawDebugText(bitmap *pWrappedOsFramebuf, arena *pArena, debug_strings *pDebugSt
     rgb_color Rgb = {1.0f, 0, 0, 1.0f};
     hsv_color Hsv = RgbToHsv(Rgb);
     for (int i = 2; i < pDebugStrings->AdHocNextEmptySlot; ++i) {
-        string String = pDebugStrings->GetAdHocString(i);
+        string *pString = pDebugStrings->GetAdHocString(i);
         DrawStbFont(pWrappedOsFramebuf, 30.0f, Y, 
-                    String.Data, pArena, Rgb, Scale);
+                    pString->Data, pArena, Rgb, Scale);
         Hsv.H += GoldenRatioStep;
         if (Hsv.H > TWO_PI) {
             Hsv.H -= TWO_PI;
         }
         Rgb = HsvToRgb(Hsv);
         Y += LineSpacing;
-        for (int i = 0; i < String.Len; ++i) {
-            if (String.Data[i] == '\n') {
+        for (int i = 0; i < pString->Len; ++i) {
+            if (pString->Data[i] == '\n') {
                 Y += LineSpacing;
             }
         }
     }
+}
+
+static void
+PrepForNewFrame(arena *pTransArena, game_state *pGameState, f32 NewFpsReading)
+{
+// Transient arena
+    // Reset the transient arena
+    pTransArena->Used = 0;
+
+// Player
+    player *pPlayer = &pGameState->Player;
+    // Store last frame player facing
+    pPlayer->OldFacing = pPlayer->IsFacing;
+    // Store bool for whether player is trying to move
+    pPlayer->TryingToMove = IsPlayerTryingToMove();
+
+// Bagel
+    // Store the global bagel pointer
+    gpBagel = pGameState->pBagel;
+
+// Update fps counter
+    fps_state *pFpsState = &pGameState->EditorState.FpsState;
+    debug_strings *pDebugStrings = &pGameState->EditorState.DebugStrings;
+    // Add the new reading to the array and update the print counter
+    pFpsState->FpsSnaps[pFpsState->PrintCounter] = NewFpsReading;
+    ++pFpsState->PrintCounter;
+    if (pFpsState->PrintCounter == ArrayCount(pFpsState->FpsSnaps)) {
+        pFpsState->PrintCounter = 0;
+    }
+    f32 RollingAvg = ComputeRollingFpsAvg((fps_state const *)pFpsState);
+    s32 FpsAvgIntForPrint = RoundF32ToS32(RollingAvg);
+    int PrintBytesNeededLessNullTerm = snprintf(NULL, 0, "%d FPS", FpsAvgIntForPrint);
+    pDebugStrings->FpsReadoutString.Len = PrintBytesNeededLessNullTerm;
+    int PrintBytesNeeded = PrintBytesNeededLessNullTerm + 1;
+    pDebugStrings->FpsReadoutString.Data = PushArray(pTransArena, char, PrintBytesNeeded);
+    snprintf(pDebugStrings->FpsReadoutString.Data, PrintBytesNeeded, "%d FPS", FpsAvgIntForPrint);
+
+// Debug strings stuff to do on every frame
+    pGameState->EditorState.DebugStrings.PrepForNewFrame();
 }
 
 // Resolution of backbuffer or framebuffer is 1920 x 1080
@@ -463,25 +492,21 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 // DEBUG STRINGS
         debug_strings *pDebugStrings = &pGameState->EditorState.DebugStrings; 
 
-        // Fps readout
-        pDebugStrings->pFpsReadoutString = PushStruct(pWorldArena, string);
-
         // Ad hoc debug strings
         int MaxAdHocStrings = 20;
         
         // MaxAdHocStrings + 1 because 0 slot is always null
         pDebugStrings->pAdHocStrings = PushArray(pWorldArena, string, MaxAdHocStrings + 1);
-        pDebugStrings->AdHocCapacity = MaxAdHocStrings;
+        pDebugStrings->AdHocCapacity = MaxAdHocStrings + 1;
 
         // Notifications indicating a key was pressed
         int MaxNotifications = 10;
-        pDebugStrings->pKeyPressedNotificationStrings = PushArray(pWorldArena, key_pressed_notification_string, MaxNotifications + 1);
-        pDebugStrings->NotificationCapacity = MaxNotifications + 1;
-        for (int i = 1; i <= MaxNotifications; ++i) {
-            pDebugStrings->pKeyPressedNotificationStrings.String.Data = PushArray(pWorldArena, u8, NULL_STRING_LEN + 1);
+        pDebugStrings->pNotificationStrings = PushArray(pWorldArena, debug_strings::key_pressed_notification_string, MaxNotifications + 1);
+        pDebugStrings->NotificationCapacity = MaxNotifications + 1; // So that we can still have MaxNotifications but have
+                                                                    //      first slot always be null
+        for (int i = 1; i < MaxNotifications + 1; ++i) {
+            pDebugStrings->pNotificationStrings[i].String.Data = PushArray(pWorldArena, char, NULL_STRING_LEN);
         }
-
-        pGameState->EditorState.DebugStrings.Clear();
 
         Memory->IsInitialized = true;
     }
@@ -489,13 +514,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     
  /************************* @MainBegin **************************/
 
-    // Reset the transient arena
-    pTransArena->Used = 0;
-    pPlayer->OldFacing = pPlayer->IsFacing;
-    pPlayer->TryingToMove = IsPlayerTryingToMove();
-    gpBagel = pGameState->pBagel;
-    pGameState->EditorState.DebugStrings.Clear();
-    
+    PrepForNewFrame(pTransArena, pGameState, Input->Fps);
     // Bitmap reloading notes:
     //      We have the following objectives:
     //          1. Be able to immediately add bitmaps to the game
@@ -736,7 +755,6 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     hsv_color Temp = RgbToHsv(rgb_color{0.3f, 0.9f, 0.6f, 1.0f});
 
     debug_strings *pDebugStrings = &pGameState->EditorState.DebugStrings;
-    UpdateFpsStateAndPushString(pTransArena, pDebugStrings, &pGameState->EditorState.FpsState, Input->Fps);
 
     v2i PlayerTileCoords = {(s32)(pPlayer->Pos.X / gBaseTileSideM), (s32)(pPlayer->Pos.Y / gBaseTileSideM)}; 
     pDebugStrings->PushAdHoc(pTransArena, "Player Tile X = %d\nPlayer Tile Y = %d", PlayerTileCoords.X, PlayerTileCoords.Y);

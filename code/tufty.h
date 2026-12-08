@@ -27,8 +27,8 @@
 #define NIL 0
 #define PI 3.14159265358f
 #define TWO_PI 6.2831853072f
-#define STRING_LEN
-#define NULL_STRING_LEN 256
+#define STRING_LEN 255
+#define NULL_STRING_LEN STRING_LEN + 1
 
 static const f32 gBaseTileSideM = 1.4f;
 static const f32 gBaseTileSidePx = 64.0f;
@@ -204,18 +204,11 @@ struct reload_state
 };
 
 static int
-WriteFormatStringToBuffer(u8 *pBuf, const char *pFormat, va_list Args)
+WriteFormatStringToBuffer(char *pBuf, int BufSize, const char *pFormat, va_list Args)
 {
-    // stop. this is the wrong way to do this. we should create the temp buffer
-    //      in the calling function and pass it to this function. this function
-    //      only calls vsnprintf, runs the asserts, and returns bytes written.
-    //      then the calling function runs the memcpy and uses the returned
-    //      bytes written value to fill in string.Len.
-    char Temp[NULL_STRING_LEN];
-    int BytesWritten = vsnprintf(Temp, NULL_STRING_LEN, pFormat, Args);
-    assert(BytesWritten > 0);
-    assert(BytesWritten <= STRING_LEN);
-    memcpy(pBuf, Temp, BytesWritten);
+    int BytesWritten = vsnprintf(pBuf, BufSize, pFormat, Args);
+    assert(BytesWritten > 0); // Assume we never want to write an empty string
+    assert(BytesWritten <= BufSize);
     return BytesWritten;
 }
 
@@ -601,24 +594,28 @@ struct debug_strings
     //      Slot 0 is always empty
     //      All strings are stored null-term so that we can work with 
     //          stb_easy_font, but string.Len does not count the null terminator.
-    string *pFpsReadoutString;
+    string FpsReadoutString;
 
     int AdHocCapacity;
     string *pAdHocStrings;
     int AdHocNextEmptySlot;
 
-    int const NotificationCapacity;
-    int const MaxNotificationStringLen;
-    key_pressed_notification_string *pKeyPressedNotificationStrings;
+    struct key_pressed_notification_string
+    {
+        string String;
+        u64 FrameCount, FrameDuration;
+    };
+    int NotificationCapacity;
+    key_pressed_notification_string *pNotificationStrings;
 
     void
-    Clear(void) 
+    PrepForNewFrame(void) 
     {
-        *pFpsReadoutString = {};
         AdHocNextEmptySlot = 1;
+        for (int i = 1; i < NotificationCapacity; ++i) {
+            ++pNotificationStrings[i].FrameCount;
+        }
     }
-
-
 
     int
     PushAdHoc(arena *pArena, const char *pFormat, ...)
@@ -628,19 +625,15 @@ struct debug_strings
             Slot = AdHocNextEmptySlot++;
         }
         if (Slot) {
+            // Assumption: Ad hoc strings are allowed to be up to STRING_LEN chars
+            //      but we need the null terminator for working with stb easy font,
+            //      so we use NULL_STRING_LEN, which is defined to be STRING_LEN + 1.
             pAdHocStrings[Slot].Data = PushArray(pArena, char, NULL_STRING_LEN);
-
             va_list Args;
             va_start(Args, pFormat);
-            int BytesWritten = vsnprintf(Temp, NULL_STRING_LEN, pFormat, Args);
+            int BytesWritten = WriteFormatStringToBuffer(pAdHocStrings[Slot].Data, NULL_STRING_LEN, pFormat, Args);
             va_end(Args);
-            assert(BytesWritten > 0);
-            assert(BytesWritten < NULL_STRING_LEN);
-
-            pAdHocStrings[Slot] = {};
             pAdHocStrings[Slot].Len = BytesWritten - 1;
-            pAdHocStrings[Slot].Data = PushArray(pArena, char, pAdHocStrings[Slot].Len + 1);
-            memcpy(pAdHocStrings[Slot].Data, Temp, pAdHocStrings[Slot].Len + 1);
 
             return(Slot);
         }
@@ -649,23 +642,23 @@ struct debug_strings
         }
     }
 
-    string
+    string *
     GetAdHocString(int Slot) 
     {
         if (Slot > 0 && Slot < AdHocCapacity) {
-            return pAdHocStrings[Slot];
+            return pAdHocStrings + Slot;
         }
         else {
-            return pAdHocStrings[0];
+            return pAdHocStrings + 0;
         }
     }
 
     b32
-    IsAdHocStringValid(string *pCheckThisAddress)
+    IsAdHocStringValid(string *pToCheck)
     {
         // if pCheckThisAddress is the 0th index in
         //      the pStrings array it's not valid
-        if (pCheckThisAddress == pAdHocStrings) {
+        if (pToCheck == pAdHocStrings) {
             return false;
         }
         else {
@@ -673,33 +666,55 @@ struct debug_strings
         }
     }
 
-    struct key_pressed_notification_string
-    {
-        string String;
-        u64 FrameCount, FrameDuration;
-    };
-
     int 
-    PushKeyPressedNotification(arena *pArena, u64 Duration, const char *pFormat, ...)
+    PushNotification(arena *pArena, u64 Duration, const char *pFormat, ...)
     {
         int Slot = 0;
-        for (int i = 1; i < KeyPressedNotificationCapacity; ++i) {
-            key_pressed_notification_string *pNotification = pKeyPressedNotificationStrings + i;
-            if (pNotification->FrameCount >= pNotification->FrameDuration) {
+        for (int i = 1; i < NotificationCapacity; ++i) {
+            key_pressed_notification_string *pNotification = pNotificationStrings + i;
+            if (pNotification->FrameCount > pNotification->FrameDuration) {
                 pNotification->FrameCount = 0;
                 pNotification->FrameDuration = Duration;
-                memset(pNotification->String.Data, NULL, NULL_STRING_LEN);
+                Slot = i;
+                break;
             }
-
-
-
-
         }
-
-
+        if (Slot) {
+            va_list Args;
+            va_start(Args, pFormat);
+            int BytesWritten = WriteFormatStringToBuffer(pNotificationStrings[Slot].String.Data, NULL_STRING_LEN, pFormat, Args);
+            va_end(Args);
+            pNotificationStrings[Slot].String.Len = BytesWritten - 1;
+            return Slot;
+        }
+        else {
+            return 0;
+        }
     }
 
+    key_pressed_notification_string *
+    GetNotification(int Slot)
+    {
+        if (Slot > 0 && Slot < NotificationCapacity) {
+            return pNotificationStrings + Slot;
+        }
+        else {
+            return pNotificationStrings + 0;
+        }
+    }
 
+    b32
+    IsNotificationStringValid(key_pressed_notification_string *pToCheck)
+    {
+        b32 Result = true;
+        if (pToCheck == pNotificationStrings) {
+            Result = false;
+        }
+        if (pToCheck->FrameCount > pToCheck->FrameDuration) {
+            Result = false;
+        }
+        return Result;
+    }
 };
 
 struct fps_state
