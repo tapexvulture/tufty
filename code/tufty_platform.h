@@ -242,7 +242,7 @@ typedef struct dev_keys
     //
     union
     {
-        game_button_state Keys[13];
+        game_button_state Keys[14];
         struct
         {
             game_button_state F1;

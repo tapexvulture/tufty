@@ -339,7 +339,7 @@ DrawDebugText(bitmap *pWrappedOsFramebuf, arena *pTempArena, debug_strings *pDeb
     for (int i = 1; i < pDebugStrings->NotificationCapacity; ++i) {
         key_pressed_notification_string *pNotification = pDebugStrings->GetNotification(i);
         if (pDebugStrings->IsNotificationStringValid(pNotification)) {
-            f32 Opacity = pNotification->Elapsed / pNotification->Duration;
+            f32 Opacity = 1.0f - (pNotification->Elapsed / pNotification->Duration);
             DrawStbFont(pWrappedOsFramebuf, NotificationOrigin.X, NotificationY, 
                         pNotification->String.Data, pTempArena, rgb_color{1.0f, 1.0f, 1.0f, Opacity});
             NotificationY -= NotificationLineSpacing;

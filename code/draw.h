@@ -165,7 +165,7 @@ DrawStbFont(bitmap *pDestBitmap,
               f32 Scale = 3.5f)
 {
     buffer QuadBuf = {};
-    QuadBuf.Size = 300 * strlen(StringText);
+    QuadBuf.Size = 400 * strlen(StringText);
     QuadBuf.Data = PushArray(DebugTextArena, u8, QuadBuf.Size);
     int NumQuads = stb_easy_font_print(0, 0, StringText, NULL, QuadBuf.Data, QuadBuf.Size);
     for (int QuadIdx = 0; QuadIdx < NumQuads; ++QuadIdx) {
