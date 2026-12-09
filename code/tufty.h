@@ -727,7 +727,8 @@ struct fps_state
 struct camera_state
 {
     b32 FreeMode;
-    v2f CameraPos;
+    v2f Pos;
+    v2f Velo;
 };
 
 struct editor_state
@@ -737,6 +738,7 @@ struct editor_state
     undo_state UndoState;
     fps_state FpsState;
     debug_strings DebugStrings;
+    camera_state CameraState;
 };
 
 struct game_state
@@ -778,6 +780,7 @@ static meta_bitmap *gpBagel;
 static game_controller_input *gpKeyboardController;
 static dev_keys *gpDevKeys;
 static game_mouse_input *gpMouse;
+static b32 gFreeCamera;
 
 // libraries
 #define CUTE_ASEPRITE_IMPLEMENTATION

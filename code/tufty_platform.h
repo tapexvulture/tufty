@@ -212,6 +212,8 @@ typedef struct game_controller_input
 
             game_button_state ZoomIn;
             game_button_state ZoomOut;
+
+            game_button_state FreeCamera;
         };
     };
 } game_controller_input;

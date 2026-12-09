@@ -23,10 +23,6 @@
 // #define DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(name) int name(char *Dest, int DestSize, b32 IsSave)
 //
 
-// static facing_animation gWestAnimations;
-
-// u64 static gFrameCounter;
-
 static void
 GameOutputSound(game_sound_output_buffer *SoundBuffer, int ToneHz)
 {
@@ -361,9 +357,10 @@ PrepForNewFrame(arena *pTransArena, game_state *pGameState, f32 NewFpsReading, f
     // Store bool for whether player is trying to move
     pPlayer->TryingToMove = IsPlayerTryingToMove();
 
-// Bagel
-    // Store the global bagel pointer
+// global variables that we have to reset every frame in case game code
+//      was hot reloaded
     gpBagel = pGameState->pBagel;
+    gFreeCamera = pGameState->EditorState.CameraState.FreeMode;
 
 // Update fps counter
     fps_state *pFpsState = &pGameState->EditorState.FpsState;
@@ -563,6 +560,17 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     }
 
  /************************* @Controller **************************/
+    camera_state *pCamState = &pGameState->EditorState.CameraState;
+    b32 LastFrameUsedFreeCamera = gFreeCamera;
+    if (gpDevKeys->C.EndedDown && gpDevKeys->C.HalfTransitionCount == 1) {
+        pCamState->FreeMode = !pCamState->FreeMode;
+    }
+    if (gFreeCamera && LastFrameUsedFreeCamera == false) {
+        pPlayer->Velo = {};
+        pCamState->Velo = {};
+        pCamState->Pos = pPlayer->Pos;
+    }
+
     for (int ControllerIdx = 0;
         ControllerIdx < ArrayCount(Input->Controllers);
         ++ControllerIdx)
@@ -575,40 +583,45 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
             v2f Acceleration = {};
             if (pController->MoveRight.EndedDown) {
                 Acceleration.X += 1.0f;
-                pPlayer->IsFacing = EAST;
             }
             if (pController->MoveUp.EndedDown) {
                 Acceleration.Y -= 1.0f;
-                pPlayer->IsFacing = NORTH;
             }
             if (pController->MoveLeft.EndedDown) {
                 Acceleration.X -= 1.0f;
-                pPlayer->IsFacing = WEST;
             }
             if (pController->MoveDown.EndedDown && !Input->DevKeys.Ctrl.EndedDown) {
                 Acceleration.Y += 1.0f;
-                pPlayer->IsFacing = SOUTH;
             }
+
             if (pController->ZoomIn.EndedDown && 
                 pController->ZoomIn.HalfTransitionCount == 1 && 
                 pGameState->ZoomLevel > (-1 * MAX_ZOOM_STEPS_FROM_ZERO)) {
                     pGameState->ZoomLevel -= 1;
             }
-            if (pController->ZoomOut.EndedDown && 
+            else if (pController->ZoomOut.EndedDown && 
                 pController->ZoomOut.HalfTransitionCount == 1 && 
                 pGameState->ZoomLevel < MAX_ZOOM_STEPS_FROM_ZERO) {
                     pGameState->ZoomLevel += 1;
             }
+
+            if (pController->
+
             if (pGameState->EditorState.WhichEditor == NO_EDITOR) {
                 if ((Acceleration.X != 0) && (Acceleration.Y != 0)) {
                     Acceleration *= 0.707106781187f;
                 }
 
-                f32 PlayerSpeed = 30.0f;
+                f32 Speed = 30.0f;
                 if (pController->Back.EndedDown) {
-                    PlayerSpeed = 100.0f;
+                    Speed = 100.0f;
                 }
-                Acceleration *= PlayerSpeed;
+                Acceleration *= Speed;
+                if (pGameState->EditorState.CameraState.FreeMode) {
+                    pAvatarPos = &pGameState->EditorState.CameraState.Pos;
+                    p
+                }
+
                 Acceleration += -3.0f * pPlayer->Velo;
                 v2f TestPlayer = pPlayer->Pos + 
                                 (0.5f * Acceleration * Square(Input->dtForFrame) +
