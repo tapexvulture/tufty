@@ -780,7 +780,7 @@ static meta_bitmap *gpBagel;
 static game_controller_input *gpKeyboardController;
 static dev_keys *gpDevKeys;
 static game_mouse_input *gpMouse;
-static b32 gFreeCamera;
+static b32 gFreeCameraIsActive;
 
 // libraries
 #define CUTE_ASEPRITE_IMPLEMENTATION

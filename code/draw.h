@@ -648,8 +648,8 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena, v2f
                 // Figure out which tile they clicked on
                 v2i TileAsV2 = GetTileCoordsFromMouseCoords(pGameState->ZoomLevel, MostTile);
                 // NOTE: We are getting these from the temp this frame state struct instead of the tilemap. don't forget!!!
-                int HoveredIdx = Get1DTileCoordFrom2DCoord(gTilesInWorldX, TileAsV2);
-                s32 TileValue = GetTileValueFrom1DCoord(pThisFrameState->TileValues, HoveredIdx);
+                int HoveredIdx = Get1DTileCoordFrom2DCoordUnguarded(gTilesInWorldX, TileAsV2);
+                s32 TileValue = GetTileValueFrom1DCoordUnguarded(pThisFrameState->TileValues, HoveredIdx);
                 // If they clicked on an empty tile
                 if (TileValue == 0) {
                     meta_bitmap *pHeldTile = GetTileTypePointer(pTileMap, pCursorState->HeldSlot);
@@ -711,12 +711,12 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena, v2f
     }
     if (pCursorState->PrimaryMode == PAINTING && InBrowser == false && pHeldTile->IsPresent()) {
         v2i TileAsV2 = GetTileCoordsFromMouseCoords(pGameState->ZoomLevel, MostTile);
-        int HoveredIdx = Get1DTileCoordFrom2DCoord(gTilesInWorldX, TileAsV2);
+        int HoveredIdx = Get1DTileCoordFrom2DCoordUnguarded(gTilesInWorldX, TileAsV2);
         SetTileValue(pThisFrameState->TileValues, HoveredIdx, pCursorState->HeldSlot);
     }
     else if (pCursorState->SecondaryMode == PAINTING && InBrowser == false) {
         v2i TileAsV2 = GetTileCoordsFromMouseCoords(pGameState->ZoomLevel, MostTile);
-        int HoveredIdx = Get1DTileCoordFrom2DCoord(gTilesInWorldX, TileAsV2);
+        int HoveredIdx = Get1DTileCoordFrom2DCoordUnguarded(gTilesInWorldX, TileAsV2);
         SetTileValue(pThisFrameState->TileValues, HoveredIdx, 0);
     }
 

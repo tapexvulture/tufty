@@ -57,6 +57,7 @@ GameOutputSound(game_sound_output_buffer *SoundBuffer, int ToneHz)
     }
 }
 
+/************************* @FunctionsBegin **************************/
 static b32
 IsPlayerTryingToMove(void)
 {
@@ -68,10 +69,10 @@ IsPlayerTryingToMove(void)
 }
 
 static b32
-ShouldAllowPlayerMove(v2f Player)
+ShouldAllowPlayerMove(v2f TestPlayerPos)
 {
-    if (Player.X < 0 || Player.X >= gMetersInWorldX || 
-        Player.Y < 0 || Player.Y >= gMetersInWorldY) {
+    if (TestPlayerPos.X < 0 || TestPlayerPos.X >= gMetersInWorldX || 
+        TestPlayerPos.Y < 0 || TestPlayerPos.Y >= gMetersInWorldY) {
             return false;
     }
     else {
@@ -357,10 +358,8 @@ PrepForNewFrame(arena *pTransArena, game_state *pGameState, f32 NewFpsReading, f
     // Store bool for whether player is trying to move
     pPlayer->TryingToMove = IsPlayerTryingToMove();
 
-// global variables that we have to reset every frame in case game code
-//      was hot reloaded
-    gpBagel = pGameState->pBagel;
-    gFreeCamera = pGameState->EditorState.CameraState.FreeMode;
+// global variables that we have to reset every frame 
+    gpBagel = pGameState->pBagel; // have to reset global bagel in case game code was hot reloaded
 
 // Update fps counter
     fps_state *pFpsState = &pGameState->EditorState.FpsState;
@@ -382,6 +381,36 @@ PrepForNewFrame(arena *pTransArena, game_state *pGameState, f32 NewFpsReading, f
 // Debug strings stuff to do on every frame
     pGameState->EditorState.DebugStrings.PrepForNewFrame(dtForFrame);
 }
+
+static v2f
+ComputeAcceleration(v2f Acceleration, v2f Velo, b32 Turbo)
+{
+    if ((Acceleration.X != 0) && (Acceleration.Y != 0)) {
+        Acceleration *= 0.707106781187f;
+    }
+    f32 Speed = Turbo ? 100.0f : 30.0f;
+    Acceleration *= Speed;
+    Acceleration += -3.0f * Velo;
+    return Acceleration;
+}
+
+static v2f
+ComputePosition(v2f Pos, v2f Velo, v2f Acceleration, f32 dtForFrame)
+{
+    v2f Result = Pos + 
+                 Velo * dtForFrame + 
+                 (0.5f * Acceleration * Square(dtForFrame));
+    return Result;
+}
+
+static v2f
+ComputeVeloUpdate(v2f Acceleration, f32 dtForFrame)
+{
+    v2f Result = Acceleration * dtForFrame;
+    return Result;
+}
+
+/************************* @FunctionsEnd **************************/
 
 // Resolution of backbuffer or framebuffer is 1920 x 1080
 
@@ -466,13 +495,13 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         pTileMap->TileValues = PushArray(&pTileMap->TileValuesArena, s32, gTotalTilesInWorld);
 
         // Randomly assign tile values as test; tiles have 1/3 chance of being a tile
-        // for (int NthTile = 0; NthTile < gTotalTilesInWorld; ++NthTile) {
-        //     if (RandomF64InRange(&pGameState->RandomSeries, 0.0, 1.0) <= 0.33f) {
-        //         pTileMap->TileValues[NthTile] = 
-        //             RandomS32InRange(&pGameState->RandomSeries, 1, 
-        //                              CountBitmaps(pTileMap->TileTypes.Data, pTileMap->TileTypes.Capacity));
-        //     }
-        // }
+        for (int NthTile = 0; NthTile < gTotalTilesInWorld; ++NthTile) {
+            if (RandomF64InRange(&pGameState->RandomSeries, 0.0, 1.0) <= 0.33f) {
+                pTileMap->TileValues[NthTile] = 
+                    RandomS32InRange(&pGameState->RandomSeries, 1, 
+                                     CountBitmaps(pTileMap->TileTypes.Data, pTileMap->TileTypes.Capacity));
+            }
+        }
 
 // UNDO
         pUndoState->UndoStepsArr[0] = PushNewUndoStep(&pUndoState->UndoStepsArena);
@@ -561,11 +590,13 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
  /************************* @Controller **************************/
     camera_state *pCamState = &pGameState->EditorState.CameraState;
-    b32 LastFrameUsedFreeCamera = gFreeCamera;
+    b32 LastFrameUsedFreeCamera = (pCamState->FreeMode == true);
     if (gpDevKeys->C.EndedDown && gpDevKeys->C.HalfTransitionCount == 1) {
         pCamState->FreeMode = !pCamState->FreeMode;
+        pGameState->EditorState.DebugStrings.PushNotification(1.0f, "Free cam");
     }
-    if (gFreeCamera && LastFrameUsedFreeCamera == false) {
+    gFreeCameraIsActive = (pCamState->FreeMode == true);
+    if (gFreeCameraIsActive && LastFrameUsedFreeCamera == false) {
         pPlayer->Velo = {};
         pCamState->Velo = {};
         pCamState->Pos = pPlayer->Pos;
@@ -575,6 +606,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         ControllerIdx < ArrayCount(Input->Controllers);
         ++ControllerIdx)
     {
+        facing OldFacing = (facing)pPlayer->IsFacing;
         game_controller_input *pController = GetController(Input, ControllerIdx);
         if (pController->IsAnalog) {
 
@@ -583,15 +615,19 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
             v2f Acceleration = {};
             if (pController->MoveRight.EndedDown) {
                 Acceleration.X += 1.0f;
+                pPlayer->IsFacing = EAST;
             }
             if (pController->MoveUp.EndedDown) {
                 Acceleration.Y -= 1.0f;
+                pPlayer->IsFacing = NORTH;
             }
             if (pController->MoveLeft.EndedDown) {
                 Acceleration.X -= 1.0f;
+                pPlayer->IsFacing = WEST;
             }
             if (pController->MoveDown.EndedDown && !Input->DevKeys.Ctrl.EndedDown) {
                 Acceleration.Y += 1.0f;
+                pPlayer->IsFacing = SOUTH;
             }
 
             if (pController->ZoomIn.EndedDown && 
@@ -604,32 +640,24 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
                 pGameState->ZoomLevel < MAX_ZOOM_STEPS_FROM_ZERO) {
                     pGameState->ZoomLevel += 1;
             }
+            
+/************************* @Physics **************************/
+            if (gFreeCameraIsActive) {
+                Acceleration = ComputeAcceleration(Acceleration, pCamState->Velo, pController->Back.EndedDown);
+                pCamState->Pos = ComputePosition(pCamState->Pos, pCamState->Velo, Acceleration, Input->dtForFrame);
+                pCamState->Velo += ComputeVeloUpdate(Acceleration, Input->dtForFrame);
 
-            if (pController->
-
-            if (pGameState->EditorState.WhichEditor == NO_EDITOR) {
-                if ((Acceleration.X != 0) && (Acceleration.Y != 0)) {
-                    Acceleration *= 0.707106781187f;
-                }
-
-                f32 Speed = 30.0f;
-                if (pController->Back.EndedDown) {
-                    Speed = 100.0f;
-                }
-                Acceleration *= Speed;
-                if (pGameState->EditorState.CameraState.FreeMode) {
-                    pAvatarPos = &pGameState->EditorState.CameraState.Pos;
-                    p
-                }
-
-                Acceleration += -3.0f * pPlayer->Velo;
-                v2f TestPlayer = pPlayer->Pos + 
-                                (0.5f * Acceleration * Square(Input->dtForFrame) +
-                                pPlayer->Velo * Input->dtForFrame);
+                // Do not update player facing if we're in free camera mode
+                pPlayer->IsFacing = OldFacing;
+            }
+            else {
+                Acceleration = ComputeAcceleration(Acceleration, pPlayer->Velo, pController->Back.EndedDown);
+                v2f TestPlayer = ComputePosition(pPlayer->Pos, pPlayer->Velo, Acceleration, Input->dtForFrame);
                 if (ShouldAllowPlayerMove(TestPlayer)) {
                     pPlayer->Pos = TestPlayer;
                 }
-                pPlayer->Velo += Acceleration * Input->dtForFrame;
+                pPlayer->Velo += ComputeVeloUpdate(Acceleration, Input->dtForFrame);
+                UpdatePlayerAnimationCel(pPlayer, Input->dtForFrame);
             }
         }
     }
@@ -676,14 +704,20 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     
 
 // @RenderTiles
-    // Clamp camera
-    v2f CameraPosInWorldPx = (TileSidePx / gBaseTileSideM) * pPlayer->Pos;
-    v2f OffsetCameraWorldPxBy = ComputeCameraOffset(pPlayer->Pos, TileSidePx);
-    CameraPosInWorldPx += OffsetCameraWorldPxBy;
+    v2f CameraPosInWorldPx = {};
+    v2f OffsetCameraWorldPxBy = {};
+    if (gFreeCameraIsActive) {
+        CameraPosInWorldPx = (TileSidePx / gBaseTileSideM) * pCamState->Pos;
+    }
+    else {
+        CameraPosInWorldPx = (TileSidePx / gBaseTileSideM) * pPlayer->Pos;
+        OffsetCameraWorldPxBy = ComputeCameraOffset(pPlayer->Pos, TileSidePx);
+        CameraPosInWorldPx += OffsetCameraWorldPxBy;
+    }
 
     // Convert camera coords from world pixel space to tile space
-    f32 TilesToDrawXFloat = RES_X / TileSidePx;
-    f32 TilesToDrawYFloat = RES_Y / TileSidePx;
+    f32 TilesToDrawXFloat = WrappedOsFramebuf.Width / TileSidePx;
+    f32 TilesToDrawYFloat = WrappedOsFramebuf.Height / TileSidePx;
 
     f32 CameraTileXFloat = CameraPosInWorldPx.X / TileSidePx;
     f32 LeftmostTileFloat = CameraTileXFloat - (TilesToDrawXFloat * 0.5f);
@@ -715,8 +749,11 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         for (int X = 0; X < TilesToDrawX; ++X) {
             s32 XTileCoord = LeftmostTile + X;
             v2i TileCoords = {XTileCoord, YTileCoord};
-            int Tile1D = Get1DTileCoordFrom2DCoord(gTilesInWorldX, TileCoords);
-            s32 TileValue = GetTileValueFrom1DCoord(pTileMap->TileValues, Tile1D);
+            s32 TileValue = 0;
+            if (TileCoords.X >= 0 && TileCoords.Y >= 0) {
+                int Tile1D = Get1DTileCoordFrom2DCoordUnguarded(gTilesInWorldX, TileCoords);
+                TileValue = GetTileValueFrom1DCoordUnguarded(pTileMap->TileValues, Tile1D);
+            }
             if (TileValue > 0) {
                 f32 DestXMin = (f32)MinusDrawOffsetX + X * TileSidePx;
                 v2f DestMin = {DestXMin, DestYMin};
@@ -754,10 +791,9 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     else
     {
         // @RenderPlayer
-        UpdatePlayerAnimationCel(pPlayer, Input->dtForFrame);
         bitmap *pToDraw = GetPlayerAnimationCelForThisFrame(pPlayer);
 
-        v2f ScreenCenter = v2f{RES_X * 0.5f, RES_Y * 0.5f};
+        v2f ScreenCenter = v2f{WrappedOsFramebuf.Width * 0.5f, WrappedOsFramebuf.Height * 0.5f};
         v2f PlayerRawScreenCoords = {ScreenCenter.X - OffsetCameraWorldPxBy.X,
                                      ScreenCenter.Y - OffsetCameraWorldPxBy.Y};
         s32 PlayerRelTileX = (s32)((PlayerRawScreenCoords.X - MinusDrawOffsetX) / TileSidePx);
@@ -795,6 +831,10 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     pDebugStrings->PushAdHoc(pTransArena, "Camera Tile X = %d\nCamera Tile Y = %d", CameraTileCoords.X, CameraTileCoords.Y);
     pDebugStrings->PushAdHoc(pTransArena, "Mouse Tile X = %d\nMouse Tile Y = %d", MouseTileCoords.X, MouseTileCoords.Y);
     pDebugStrings->PushAdHoc(pTransArena, "TACO REDPANDA BOOK HAPPY YAY");
+    if (gFreeCameraIsActive) {
+        pDebugStrings->PushAdHoc(pTransArena, "FreeCam Pos X = %.1f\nFreeCam Pos Y = %.1f", pCamState->Pos.X, pCamState->Pos.Y);
+        pDebugStrings->PushAdHoc(pTransArena, "FreeCam Velo X = %.1f\nFreeCam Velo Y = %.1f", pCamState->Velo.X, pCamState->Velo.Y);
+    }
 
     DrawDebugText(&WrappedOsFramebuf, pTransArena, pDebugStrings);
 /************************* @MainEnd **************************/

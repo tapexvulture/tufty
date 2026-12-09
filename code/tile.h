@@ -26,10 +26,8 @@ SearchAndReplaceTileValue(tile_map *pTileMap, s32 GetsReplaced, s32 ReplaceWith)
 }
 
 static int
-Get1DTileCoordFrom2DCoord(int NumCols, v2i CoordIn2D)
+Get1DTileCoordFrom2DCoordUnguarded(int NumCols, v2i CoordIn2D)
 {
-    assert(CoordIn2D.X >= 0);
-    assert(CoordIn2D.Y >= 0);
     int Result = CoordIn2D.Y * gTilesInWorldX + CoordIn2D.X;
     return Result;
 }
@@ -54,7 +52,7 @@ GetTileCoordsFromMouseCoords(s32 ZoomLevel, v2f MostTile)
 }
 
 static s32
-GetTileValueFrom1DCoord(s32 *pTileValues, int CoordIn1D)
+GetTileValueFrom1DCoordUnguarded(s32 *pTileValues, int CoordIn1D)
 {
     s32 Result = pTileValues[CoordIn1D];
     return Result;
