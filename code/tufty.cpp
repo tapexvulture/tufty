@@ -711,7 +711,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     }
     else {
         CameraPosInWorldPx = (TileSidePx / gBaseTileSideM) * pPlayer->Pos;
-        OffsetCameraWorldPxBy = ComputeCameraOffset(pPlayer->Pos, TileSidePx);
+        OffsetCameraWorldPxBy = ComputeCameraOffset(CameraPosInWorldPx, TileSidePx);
         CameraPosInWorldPx += OffsetCameraWorldPxBy;
     }
 
