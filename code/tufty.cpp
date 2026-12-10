@@ -390,7 +390,7 @@ ComputeAcceleration(v2f Acceleration, v2f Velo, b32 Turbo)
     }
     f32 Speed = Turbo ? 100.0f : 30.0f;
     Acceleration *= Speed;
-    Acceleration += -3.0f * Velo;
+    Acceleration += -8.0f * Velo;
     return Acceleration;
 }
 
@@ -443,13 +443,13 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     gpDevKeys = &Input->DevKeys;
     gpMouse = &Input->Mouse;
 
-/************************* @InitBegin **************************/
+    /************************* @InitBegin **************************/
     if (!Memory->IsInitialized)
     {
         // Seed random number generator
         pGameState->RandomSeries = SeedRandomSeries(Input->CpuTimerReading);
 
-// ARENAS
+        // ARENAS
         // World
         arena *pWorldArena = &pGameState->WorldArena;
         InitializeArena(pWorldArena, (u8 *)Memory->PermanentStorage + sizeof(game_state), Memory->PermanentStorageSize - sizeof(game_state));
@@ -478,8 +478,8 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
         // Transient memory
         InitializeArena(pTransArena, (u8 *)Memory->TransientStorage + sizeof(arena), Memory->TransientStorageSize - sizeof(arena));
-        
-// TILE DATA STRUCTS
+
+        // TILE DATA STRUCTS
         // TileMap dimensions
         pTileMap->TileSideInPixels = gBaseTileSidePx;
         pTileMap->TileSideInMeters = gBaseTileSideM;
@@ -503,10 +503,10 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
             }
         }
 
-// UNDO
+        // UNDO
         pUndoState->UndoStepsArr[0] = PushNewUndoStep(&pUndoState->UndoStepsArena);
 
-// PLAYER
+        // PLAYER
         for (int Facing = 0; Facing < 4; ++Facing) {
             pPlayer->FacingAnimationArray[Facing].pContainingArena = &pPlayer->AnimationsArena;
         }
@@ -521,7 +521,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         assert(IsAnimationSlotEmpty(pDefaultAnimation) == false);
         pPlayer->AnimationState.CurrAnimationIdx = 1;
 
-// BAGEL
+        // BAGEL
         // TODO(AARON): Fix crash when hot reloading tufty.cpp when bagel is on screen
         char *BagelFilepath = "bagel1.bmp";
         pGameState->pBagel = PushStruct(&pGameState->FailBitmapsArena, meta_bitmap);
@@ -536,12 +536,12 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         // @StartPos
         pPlayer->Pos = GetStartPos(START_NORTH_WEST);
 
-// DEBUG STRINGS
+        // DEBUG STRINGS
         debug_strings *pDebugStrings = &pGameState->EditorState.DebugStrings; 
 
         // Ad hoc debug strings
         int MaxAdHocStrings = 20;
-        
+
         // MaxAdHocStrings + 1 because 0 slot is always null
         pDebugStrings->pAdHocStrings = PushArray(pWorldArena, string, MaxAdHocStrings + 1);
         pDebugStrings->AdHocCapacity = MaxAdHocStrings + 1;
@@ -557,9 +557,9 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
         Memory->IsInitialized = true;
     }
-/************************* @InitEnd **************************/
-    
- /************************* @MainBegin **************************/
+    /************************* @InitEnd **************************/
+
+    /************************* @MainBegin **************************/
 
     PrepForNewFrame(pTransArena, pGameState, Input->Fps, Input->dtForFrame);
     // Bitmap reloading notes:
@@ -588,7 +588,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         }
     }
 
- /************************* @Controller **************************/
+    /************************* @Controller **************************/
     camera_state *pCamState = &pGameState->EditorState.CameraState;
     b32 LastFrameUsedFreeCamera = (pCamState->FreeMode == true);
     if (gpDevKeys->C.EndedDown && gpDevKeys->C.HalfTransitionCount == 1) {
@@ -602,63 +602,57 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         pCamState->Pos = pPlayer->Pos;
     }
 
-    for (int ControllerIdx = 0;
-        ControllerIdx < ArrayCount(Input->Controllers);
-        ++ControllerIdx)
-    {
-        facing OldFacing = (facing)pPlayer->IsFacing;
-        game_controller_input *pController = GetController(Input, ControllerIdx);
-        if (pController->IsAnalog) {
+    game_controller_input *pController = GetController(Input, 0);
+    v2f Acceleration = {};
+    facing OldFacing = (facing)pPlayer->IsFacing;
+    if (pController->MoveRight.EndedDown) {
+        Acceleration.X += 1.0f;
+        pPlayer->IsFacing = EAST;
+    }
+    if (pController->MoveUp.EndedDown) {
+        Acceleration.Y -= 1.0f;
+        pPlayer->IsFacing = NORTH;
+    }
+    if (pController->MoveLeft.EndedDown) {
+        Acceleration.X -= 1.0f;
+        pPlayer->IsFacing = WEST;
+    }
+    if (pController->MoveDown.EndedDown && !Input->DevKeys.Ctrl.EndedDown) {
+        Acceleration.Y += 1.0f;
+        pPlayer->IsFacing = SOUTH;
+    }
+    if (pController->ZoomIn.EndedDown && 
+        pController->ZoomIn.HalfTransitionCount == 1 && 
+        pGameState->ZoomLevel > (-1 * MAX_ZOOM_STEPS_FROM_ZERO)) {
+            pGameState->ZoomLevel -= 1;
+    }
+    if (pController->ZoomOut.EndedDown && 
+        pController->ZoomOut.HalfTransitionCount == 1 && 
+        pGameState->ZoomLevel < MAX_ZOOM_STEPS_FROM_ZERO) {
+            pGameState->ZoomLevel += 1;
+    }
+    if ((Acceleration.X != 0) && (Acceleration.Y != 0)) {
+        Acceleration *= 0.707106781187f;
+    }
 
-        }
-        else {
-            v2f Acceleration = {};
-            if (pController->MoveRight.EndedDown) {
-                Acceleration.X += 1.0f;
-                pPlayer->IsFacing = EAST;
-            }
-            if (pController->MoveUp.EndedDown) {
-                Acceleration.Y -= 1.0f;
-                pPlayer->IsFacing = NORTH;
-            }
-            if (pController->MoveLeft.EndedDown) {
-                Acceleration.X -= 1.0f;
-                pPlayer->IsFacing = WEST;
-            }
-            if (pController->MoveDown.EndedDown && !Input->DevKeys.Ctrl.EndedDown) {
-                Acceleration.Y += 1.0f;
-                pPlayer->IsFacing = SOUTH;
-            }
+    /************************* @Physics **************************/
+    if (gFreeCameraIsActive) {
+        Acceleration = ComputeAcceleration(Acceleration, pCamState->Velo, pController->Back.EndedDown);
+        pCamState->Pos = ComputePosition(pCamState->Pos, pCamState->Velo, Acceleration, Input->dtForFrame);
+        pCamState->Velo += ComputeVeloUpdate(Acceleration, Input->dtForFrame);
 
-            if (pController->ZoomIn.EndedDown && 
-                pController->ZoomIn.HalfTransitionCount == 1 && 
-                pGameState->ZoomLevel > (-1 * MAX_ZOOM_STEPS_FROM_ZERO)) {
-                    pGameState->ZoomLevel -= 1;
+        // Do not update player facing if we're in free camera mode
+        pPlayer->IsFacing = OldFacing;
+    }
+    else {
+        if (pGameState->EditorState.WhichEditor == NO_EDITOR) {
+            Acceleration = ComputeAcceleration(Acceleration, pPlayer->Velo, pController->Back.EndedDown);
+            v2f TestPlayer = ComputePosition(pPlayer->Pos, pPlayer->Velo, Acceleration, Input->dtForFrame);
+            if (ShouldAllowPlayerMove(TestPlayer)) {
+                pPlayer->Pos = TestPlayer;
             }
-            else if (pController->ZoomOut.EndedDown && 
-                pController->ZoomOut.HalfTransitionCount == 1 && 
-                pGameState->ZoomLevel < MAX_ZOOM_STEPS_FROM_ZERO) {
-                    pGameState->ZoomLevel += 1;
-            }
-            
-/************************* @Physics **************************/
-            if (gFreeCameraIsActive) {
-                Acceleration = ComputeAcceleration(Acceleration, pCamState->Velo, pController->Back.EndedDown);
-                pCamState->Pos = ComputePosition(pCamState->Pos, pCamState->Velo, Acceleration, Input->dtForFrame);
-                pCamState->Velo += ComputeVeloUpdate(Acceleration, Input->dtForFrame);
-
-                // Do not update player facing if we're in free camera mode
-                pPlayer->IsFacing = OldFacing;
-            }
-            else {
-                Acceleration = ComputeAcceleration(Acceleration, pPlayer->Velo, pController->Back.EndedDown);
-                v2f TestPlayer = ComputePosition(pPlayer->Pos, pPlayer->Velo, Acceleration, Input->dtForFrame);
-                if (ShouldAllowPlayerMove(TestPlayer)) {
-                    pPlayer->Pos = TestPlayer;
-                }
-                pPlayer->Velo += ComputeVeloUpdate(Acceleration, Input->dtForFrame);
-                UpdatePlayerAnimationCel(pPlayer, Input->dtForFrame);
-            }
+            pPlayer->Velo += ComputeVeloUpdate(Acceleration, Input->dtForFrame);
+            UpdatePlayerAnimationCel(pPlayer, Input->dtForFrame);
         }
     }
 
