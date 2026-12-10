@@ -468,14 +468,16 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         // Tile values, i.e., the int array that says what type of tile each tile in the world is
         pTileMap->TileValues = PushArray(&pTileMap->TileValuesArena, s32, gTotalTilesInWorld);
 
+
+        // @RandomTiles
         // Randomly assign tile values as test; tiles have 1/3 chance of being a tile
-        // for (int NthTile = 0; NthTile < gTotalTilesInWorld; ++NthTile) {
-        //     if (RandomF64InRange(&pGameState->RandomSeries, 0.0, 1.0) <= 0.33f) {
-        //         pTileMap->TileValues[NthTile] = 
-        //             RandomS32InRange(&pGameState->RandomSeries, 1, 
-        //                              CountBitmaps(pTileMap->TileTypes.Data, pTileMap->TileTypes.Capacity));
-        //     }
-        // }
+        for (int NthTile = 0; NthTile < gTotalTilesInWorld; ++NthTile) {
+            if (RandomF64InRange(&pGameState->RandomSeries, 0.0, 1.0) <= 0.33f) {
+                pTileMap->TileValues[NthTile] = 
+                    RandomS32InRange(&pGameState->RandomSeries, 1, 
+                                     CountBitmaps(pTileMap->TileTypes.Data, pTileMap->TileTypes.Capacity));
+            }
+        }
 
 // UNDO
         pUndoState->UndoStepsArr[0] = PushNewUndoStep(&pUndoState->UndoStepsArena);
@@ -533,7 +535,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     }
 /************************* @InitEnd **************************/
     
- /************************* @MainBegin **************************/
+/************************* @MainBegin **************************/
 
     PrepForNewFrame(pTransArena, pGameState, Input->Fps, Input->dtForFrame);
     // Bitmap reloading notes:
@@ -563,62 +565,52 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     }
 
  /************************* @Controller **************************/
-    for (int ControllerIdx = 0;
-        ControllerIdx < ArrayCount(Input->Controllers);
-        ++ControllerIdx)
-    {
-        game_controller_input *pController = GetController(Input, ControllerIdx);
-        if (pController->IsAnalog) {
-
+    game_controller_input *pController = GetController(Input, 0);
+    v2f Acceleration = {};
+    if (pController->MoveRight.EndedDown) {
+        Acceleration.X += 1.0f;
+        pPlayer->IsFacing = EAST;
+    }
+    if (pController->MoveUp.EndedDown) {
+        Acceleration.Y -= 1.0f;
+        pPlayer->IsFacing = NORTH;
+    }
+    if (pController->MoveLeft.EndedDown) {
+        Acceleration.X -= 1.0f;
+        pPlayer->IsFacing = WEST;
+    }
+    if (pController->MoveDown.EndedDown && !Input->DevKeys.Ctrl.EndedDown) {
+        Acceleration.Y += 1.0f;
+        pPlayer->IsFacing = SOUTH;
+    }
+    if (pController->ZoomIn.EndedDown && 
+        pController->ZoomIn.HalfTransitionCount == 1 && 
+        pGameState->ZoomLevel > (-1 * MAX_ZOOM_STEPS_FROM_ZERO)) {
+            pGameState->ZoomLevel -= 1;
+    }
+    if (pController->ZoomOut.EndedDown && 
+        pController->ZoomOut.HalfTransitionCount == 1 && 
+        pGameState->ZoomLevel < MAX_ZOOM_STEPS_FROM_ZERO) {
+            pGameState->ZoomLevel += 1;
+    }
+    if (pGameState->EditorState.WhichEditor == NO_EDITOR) {
+        if ((Acceleration.X != 0) && (Acceleration.Y != 0)) {
+            Acceleration *= 0.707106781187f;
         }
-        else {
-            v2f Acceleration = {};
-            if (pController->MoveRight.EndedDown) {
-                Acceleration.X += 1.0f;
-                pPlayer->IsFacing = EAST;
-            }
-            if (pController->MoveUp.EndedDown) {
-                Acceleration.Y -= 1.0f;
-                pPlayer->IsFacing = NORTH;
-            }
-            if (pController->MoveLeft.EndedDown) {
-                Acceleration.X -= 1.0f;
-                pPlayer->IsFacing = WEST;
-            }
-            if (pController->MoveDown.EndedDown && !Input->DevKeys.Ctrl.EndedDown) {
-                Acceleration.Y += 1.0f;
-                pPlayer->IsFacing = SOUTH;
-            }
-            if (pController->ZoomIn.EndedDown && 
-                pController->ZoomIn.HalfTransitionCount == 1 && 
-                pGameState->ZoomLevel > (-1 * MAX_ZOOM_STEPS_FROM_ZERO)) {
-                    pGameState->ZoomLevel -= 1;
-            }
-            if (pController->ZoomOut.EndedDown && 
-                pController->ZoomOut.HalfTransitionCount == 1 && 
-                pGameState->ZoomLevel < MAX_ZOOM_STEPS_FROM_ZERO) {
-                    pGameState->ZoomLevel += 1;
-            }
-            if (pGameState->EditorState.WhichEditor == NO_EDITOR) {
-                if ((Acceleration.X != 0) && (Acceleration.Y != 0)) {
-                    Acceleration *= 0.707106781187f;
-                }
 
-                f32 PlayerSpeed = 30.0f;
-                if (pController->Back.EndedDown) {
-                    PlayerSpeed = 100.0f;
-                }
-                Acceleration *= PlayerSpeed;
-                Acceleration += -3.0f * pPlayer->Velo;
-                v2f TestPlayer = pPlayer->Pos + 
-                                (0.5f * Acceleration * Square(Input->dtForFrame) +
-                                pPlayer->Velo * Input->dtForFrame);
-                if (ShouldAllowPlayerMove(TestPlayer)) {
-                    pPlayer->Pos = TestPlayer;
-                }
-                pPlayer->Velo += Acceleration * Input->dtForFrame;
-            }
+        f32 PlayerSpeed = 25.0f;
+        if (pController->Back.EndedDown) {
+            PlayerSpeed = 150.0f;
         }
+        Acceleration *= PlayerSpeed;
+        Acceleration += -5.0f * pPlayer->Velo;
+        v2f TestPlayer = pPlayer->Pos + 
+                        (0.5f * Acceleration * Square(Input->dtForFrame) +
+                        pPlayer->Velo * Input->dtForFrame);
+        if (ShouldAllowPlayerMove(TestPlayer)) {
+            pPlayer->Pos = TestPlayer;
+        }
+        pPlayer->Velo += Acceleration * Input->dtForFrame;
     }
 
     if (gpDevKeys->F1.EndedDown && gpDevKeys->F1.HalfTransitionCount == 1)
