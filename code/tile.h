@@ -33,10 +33,14 @@ Get1DTileCoordFrom2DCoordUnguarded(int NumCols, v2i CoordIn2D)
 }
 
 static f32
-GetTileSideForZoomLevel(s32 ZoomLevel)
+GetPixelsPerMeterForZoomLevel(s32 ZoomLevel)
 {
     assert(-2 <= ZoomLevel && 2 >= ZoomLevel);
-    f32 Result = (f32)(16 << (ZoomLevel + 2));
+    f32 Result;
+
+    f32 TileSidePx = (f32)(16 << (ZoomLevel + 2));
+    Result = TileSidePx / gBaseTileSideM;
+    
     return Result;
 }
 

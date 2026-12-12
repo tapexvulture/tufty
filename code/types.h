@@ -95,6 +95,8 @@ operator*(int Scalar, v2f Vector)
     return Result;
 }
 
+
+
 // int vector-scalar multiplication
 v2f
 operator*(v2f Vector, int Scalar)

@@ -410,49 +410,119 @@ ComputeVeloUpdate(v2f Acceleration, f32 dtForFrame)
     return Result;
 }
 
+static v2f
+GetScreenPxFromWorldM(v2f WorldM, v2f CameraM, v2f ScreenCenter, f32 PixelsPerMeter)
+{
+    // ScreenPx = ScreenCenter + PPM * (WorldM - CameraM)
+    v2f Result = ScreenCenter + PixelsPerMeter * (WorldM - CameraM);
+
+    return Result;
+}
+
+static v2f
+GetWorldMFromScreenPx(v2f ScreenPx, v2f CameraM, v2f ScreenCenter, f32 PixelsPerMeter)
+{
+    // WorldM = CameraM + (ScreenPx - ScreenCenter) / PPM
+    v2f Result = CameraM + (1.0f / PixelsPerMeter) * (ScreenPx - ScreenCenter);
+    return Result;
+}
+
+struct render_params
+{
+    v2f CameraM;
+    v2f ScreenCenter;
+    f32 PixelsPerMeter;
+};
+
+static v2f
+ClampCamera(v2f PlayerM, v2f ScreenCenter, f32 PixelsPerMeter)
+{
+    v2f Result = PlayerM;
+
+    v2f CameraMin = (1.0f / PixelsPerMeter) * ScreenCenter;
+    v2f WorldBounds = v2f{gMetersInWorldX, gMetersInWorldY};
+    v2f CameraMax = WorldBounds - (1.0f / PixelsPerMeter) * ScreenCenter;
+
+
+
+    
+
+}
+
+static render_params
+GetRenderParams(const game_offscreen_buffer *pOsFramebuf, v2f PlayerPos, v2f CameraPos, s32 ZoomLevel)
+{
+    render_params Result = {};
+
+    Result.PixelsPerMeter = GetPixelsPerMeterForZoomLevel(ZoomLevel);
+    Result.ScreenCenter = v2f{pOsFramebuf->Width * 0.5f, pOsFramebuf->Height * 0.5f};
+
+    if (gFreeCameraIsActive) {
+        Result.CameraM = CameraPos;
+    }
+    else {
+        Result.CameraM = ClampCamera(PlayerPos, Result.ScreenCenter, Result.PixelsPerMeter);
+    }
+
+
+    return Result;
+}
+
+
 /************************* @FunctionsEnd **************************/
 
 // Resolution of backbuffer or framebuffer is 1920 x 1080
 
-// #define GAME_UPDATE_AND_RENDER(name) void name(game_memory *Memory, game_input *Input, game_offscreen_buffer *Buffer)
+// #define GAME_UPDATE_AND_RENDER(name) void name(game_memory *Memory, game_input *pInput, game_offscreen_buffer *Buffer)
 extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 {
-    game_state *pGameState = (game_state *)Memory->PermanentStorage;
-    arena *pTransArena = (arena *)Memory->TransientStorage;
+    v2f WorldM = {34, 22};
+    v2f CameraM = {30, 20};
+    f32 PPM = 50;
+    v2f ScreenCenter = {960, 540};
+
+    v2f TestScreenPx = GetScreenPxFromWorldM(WorldM, CameraM, ScreenCenter, PPM);
+
+    v2f ScreenPx = {710, 434};
+    v2f TestWorldM = GetWorldMFromScreenPx(ScreenPx, CameraM, ScreenCenter, PPM);
+
+
+    game_state *pGameState = (game_state *)pMemory->PermanentStorage;
+    arena *pTransArena = (arena *)pMemory->TransientStorage;
 
     // Convenience pointers
     tile_map *pTileMap = &pGameState->TileMap;
     player *pPlayer = &pGameState->Player;
     undo_state *pUndoState = &pGameState->EditorState.UndoState;
 
-    pgSharedProfData = Memory->pgSharedProfData;
-    GetFileSize = Memory->DEBUGPlatformGetFileSize;
-    FreeFileMemory = Memory->DEBUGPlatformFreeFileMemory;
-    ReadEntireFile = Memory->DEBUGPlatformReadEntireFile;
-    WriteEntireFile = Memory->DEBUGPlatformWriteEntireFile;
-    GetFileWriteTime = Memory->DEBUGPlatformGetFileWriteTime;
-    GetDirWriteTime = Memory->DEBUGPlatformGetDirWriteTime;
-    GetListOfDirContents = Memory->DEBUGPlatformGetListOfDirContents;
-    ReadFileInto = Memory->DEBUGPlatformReadFileInto;
-    GetFilepathFromDialog = Memory->DEBUGPlatformGetFilepathFromDialog;
-    DebugOutput = Memory->DebugOutput;
-    ReadCpuTimer = Memory->DEBUGReadCpuTimer;
+    pgSharedProfData = pMemory->pgSharedProfData;
+    GetFileSize = pMemory->DEBUGPlatformGetFileSize;
+    FreeFileMemory = pMemory->DEBUGPlatformFreeFileMemory;
+    ReadEntireFile = pMemory->DEBUGPlatformReadEntireFile;
+    WriteEntireFile = pMemory->DEBUGPlatformWriteEntireFile;
+    GetFileWriteTime = pMemory->DEBUGPlatformGetFileWriteTime;
+    GetDirWriteTime = pMemory->DEBUGPlatformGetDirWriteTime;
+    GetListOfDirContents = pMemory->DEBUGPlatformGetListOfDirContents;
+    ReadFileInto = pMemory->DEBUGPlatformReadFileInto;
+    GetFilepathFromDialog = pMemory->DEBUGPlatformGetFilepathFromDialog;
+    DebugOutput = pMemory->DebugOutput;
+    ReadCpuTimer = pMemory->DEBUGReadCpuTimer;
 
     // Global input pointers
-    gpKeyboardController = GetController(Input, 0);
-    gpDevKeys = &Input->DevKeys;
-    gpMouse = &Input->Mouse;
+    gpKeyboardController = GetController(pInput, 0);
+    gpDevKeys = &pInput->DevKeys;
+    gpMouse = &pInput->Mouse;
 
     /************************* @InitBegin **************************/
-    if (!Memory->IsInitialized)
+    if (!pMemory->IsInitialized)
     {
         // Seed random number generator
-        pGameState->RandomSeries = SeedRandomSeries(Input->CpuTimerReading);
+        pGameState->RandomSeries = SeedRandomSeries(pInput->CpuTimerReading);
 
         // ARENAS
         // World
         arena *pWorldArena = &pGameState->WorldArena;
-        InitializeArena(pWorldArena, (u8 *)Memory->PermanentStorage + sizeof(game_state), Memory->PermanentStorageSize - sizeof(game_state));
+        InitializeArena(pWorldArena, (u8 *)pMemory->PermanentStorage + sizeof(game_state), pMemory->PermanentStorageSize - sizeof(game_state));
         InitSubArena(&pGameState->FailBitmapsArena, pWorldArena, Megabytes(1));
 
         // Tiles
@@ -477,7 +547,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         InitSubArena(&pPlayer->AnimationsArena, pWorldArena, Megabytes(1));
 
         // Transient memory
-        InitializeArena(pTransArena, (u8 *)Memory->TransientStorage + sizeof(arena), Memory->TransientStorageSize - sizeof(arena));
+        InitializeArena(pTransArena, (u8 *)pMemory->TransientStorage + sizeof(arena), pMemory->TransientStorageSize - sizeof(arena));
 
         // TILE DATA STRUCTS
         // TileMap dimensions
@@ -555,13 +625,14 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
             pDebugStrings->pNotificationStrings[i].String.Data = PushArray(pWorldArena, char, NULL_STRING_LEN);
         }
 
-        Memory->IsInitialized = true;
+        pMemory->IsInitialized = true;
     }
     /************************* @InitEnd **************************/
 
     /************************* @MainBegin **************************/
 
-    PrepForNewFrame(pTransArena, pGameState, Input->Fps, Input->dtForFrame);
+    
+    PrepForNewFrame(pTransArena, pGameState, pInput->Fps, pInput->dtForFrame);
     // Bitmap reloading notes:
     //      We have the following objectives:
     //          1. Be able to immediately add bitmaps to the game
@@ -602,7 +673,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         pCamState->Pos = pPlayer->Pos;
     }
 
-    game_controller_input *pController = GetController(Input, 0);
+    game_controller_input *pController = GetController(pInput, 0);
     v2f Acceleration = {};
     facing OldFacing = (facing)pPlayer->IsFacing;
     if (pController->MoveRight.EndedDown) {
@@ -617,7 +688,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         Acceleration.X -= 1.0f;
         pPlayer->IsFacing = WEST;
     }
-    if (pController->MoveDown.EndedDown && !Input->DevKeys.Ctrl.EndedDown) {
+    if (pController->MoveDown.EndedDown && !pInput->DevKeys.Ctrl.EndedDown) {
         Acceleration.Y += 1.0f;
         pPlayer->IsFacing = SOUTH;
     }
@@ -638,8 +709,8 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     /************************* @Physics **************************/
     if (gFreeCameraIsActive) {
         Acceleration = ComputeAcceleration(Acceleration, pCamState->Velo, pController->Back.EndedDown);
-        pCamState->Pos = ComputePosition(pCamState->Pos, pCamState->Velo, Acceleration, Input->dtForFrame);
-        pCamState->Velo += ComputeVeloUpdate(Acceleration, Input->dtForFrame);
+        pCamState->Pos = ComputePosition(pCamState->Pos, pCamState->Velo, Acceleration, pInput->dtForFrame);
+        pCamState->Velo += ComputeVeloUpdate(Acceleration, pInput->dtForFrame);
 
         // Do not update player facing if we're in free camera mode
         pPlayer->IsFacing = OldFacing;
@@ -647,12 +718,12 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     else {
         if (pGameState->EditorState.WhichEditor == NO_EDITOR) {
             Acceleration = ComputeAcceleration(Acceleration, pPlayer->Velo, pController->Back.EndedDown);
-            v2f TestPlayer = ComputePosition(pPlayer->Pos, pPlayer->Velo, Acceleration, Input->dtForFrame);
+            v2f TestPlayer = ComputePosition(pPlayer->Pos, pPlayer->Velo, Acceleration, pInput->dtForFrame);
             if (ShouldAllowPlayerMove(TestPlayer)) {
                 pPlayer->Pos = TestPlayer;
             }
-            pPlayer->Velo += ComputeVeloUpdate(Acceleration, Input->dtForFrame);
-            UpdatePlayerAnimationCel(pPlayer, Input->dtForFrame);
+            pPlayer->Velo += ComputeVeloUpdate(Acceleration, pInput->dtForFrame);
+            UpdatePlayerAnimationCel(pPlayer, pInput->dtForFrame);
         }
     }
 
@@ -685,11 +756,11 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 /************************* @Render **************************/
 
     bitmap WrappedOsFramebuf = {};
-    WrappedOsFramebuf.Width = OsFramebuf->Width;
-    WrappedOsFramebuf.Height = OsFramebuf->Height;
-    WrappedOsFramebuf.Pitch = OsFramebuf->Pitch;
+    WrappedOsFramebuf.Width = pOsFramebuf->Width;
+    WrappedOsFramebuf.Height = pOsFramebuf->Height;
+    WrappedOsFramebuf.Pitch = pOsFramebuf->Pitch;
     WrappedOsFramebuf.BytesPerPixel = BPP;
-    WrappedOsFramebuf.Pixels = (u8 *)OsFramebuf->Memory;
+    WrappedOsFramebuf.Pixels = (u8 *)pOsFramebuf->Memory;
 
     // Underlayer
     DrawSimpleRect_(&WrappedOsFramebuf, v2f{0, 0}, v2f{(f32)WrappedOsFramebuf.Width, (f32)WrappedOsFramebuf.Height}, 0.5f, 0.55f, 0.6f);
@@ -836,8 +907,8 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
 extern "C" GAME_GET_SOUND_SAMPLES(GameGetSoundSamples)
 {
-    pgSharedProfData = Memory->pgSharedProfData;
-    ReadCpuTimer = Memory->DEBUGReadCpuTimer;
-    GameOutputSound(SoundBuffer, 400);
+    pgSharedProfData = pMemory->pgSharedProfData;
+    ReadCpuTimer = pMemory->DEBUGReadCpuTimer;
+    GameOutputSound(pSoundBuffer, 400);
 }
 ProfilerEndOfCompilationUnit;
