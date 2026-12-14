@@ -750,17 +750,18 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
     render_params RenderParams = GetRenderParams(WrappedOsFramebuf.Width, WrappedOsFramebuf.Height, pPlayer->Pos,
                                                  pGameState->EditorState.CameraState.Pos, pGameState->ZoomLevel);
+    const render_params *pRenderParams = &RenderParams;
 
     // Underlayer
     DrawSimpleRect_(&WrappedOsFramebuf, v2f{0, 0}, v2f{(f32)WrappedOsFramebuf.Width, (f32)WrappedOsFramebuf.Height}, 0.5f, 0.55f, 0.6f);
 
 // @RenderTiles
-    v2f WorldMOfTopLeftPixel = GetWorldMFromScreenPx(v2f{0, 0}, &RenderParams);
+    v2f WorldMOfTopLeftPixel = GetWorldMFromScreenPx(v2f{0, 0}, pRenderParams);
     v2i StartTile = v2i{FloorF32ToS32(WorldMOfTopLeftPixel.X / gBaseTileSideM), 
                             FloorF32ToS32(WorldMOfTopLeftPixel.Y / gBaseTileSideM)};
     v2f WorldMOfBottomRightPixel = GetWorldMFromScreenPx( v2f{(f32)WrappedOsFramebuf.Width, 
                                                               (f32)WrappedOsFramebuf.Height}, 
-                                                              &RenderParams);
+                                                              pRenderParams);
     v2i DoNotCrossTile = v2i{CeilingF32ToS32(WorldMOfBottomRightPixel.X / gBaseTileSideM),
                                 CeilingF32ToS32(WorldMOfBottomRightPixel.Y / gBaseTileSideM)};
     for (int Y = StartTile.Y; Y < DoNotCrossTile.Y; ++Y) {
@@ -772,35 +773,56 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
             if (TileValue > 0) {
                 meta_bitmap *pMetaBmp = pTileMap->TileTypes.Get(TileValue);
                 bitmap *pToDraw = &pMetaBmp->Bitmap;
-                v2f ThisTileWorldM = gBaseTileSideM * v2f{ (f32)X, 
-                                                           (f32)Y };
-                v2f DestMin = GetScreenPxFromWorldM(ThisTileWorldM, &RenderParams);
-                v2f NextTileWorldM = gBaseTileSideM * v2f{ (f32)(X+1),
-                                                           (f32)(Y+1)};
-                v2f DestMax = GetScreenPxFromWorldM(NextTileWorldM, &RenderParams);
+                v2f ThisTileWorldM = gBaseTileSideM * v2f{ (f32)X, (f32)Y };
+                v2f DestMin = GetScreenPxFromWorldM(ThisTileWorldM, pRenderParams);
+                v2f NextTileWorldM = gBaseTileSideM * v2f{ (f32)(X+1), (f32)(Y+1) };
+                v2f DestMax = GetScreenPxFromWorldM(NextTileWorldM, pRenderParams);
                 ScaleAndBlitBitmap(&WrappedOsFramebuf, DestMin, DestMax, pToDraw);
             }
         }
     }
-    // if (pGameState->EditorState.WhichEditor == TILE)
-    // {
-    //     // Horizontal gridlines
-    //     for (int Y = 0; Y < TilesToDrawY; ++Y) {
-    //         v2f Min = {0, MinusDrawOffsetY + Y * TileSidePx};
-    //         v2f Max = {(f32)WrappedOsFramebuf.Width, Min.Y + 1};
-    //         DrawSimpleRect(&WrappedOsFramebuf, Min, Max, 0, 0, 0);
-    //     }
-    //
-    //     // Vertical gridlines
-    //     for (int X = 0; X < TilesToDrawX; ++X) {
-    //         v2f Min = {MinusDrawOffsetX + X * TileSidePx, 0};
-    //         v2f Max = {Min.X + 1, (f32)WrappedOsFramebuf.Height};
-    //         DrawSimpleRect(&WrappedOsFramebuf, Min, Max, 0, 0, 0);
-    //     }
-    //
-    //     undo_step Result = DrawTileEditor(&WrappedOsFramebuf, pGameState, pTransArena, MostTile);
-    //     UpdateTileMapAfterEditorExit(pTileMap, Result);
-    // }
+    if (pGameState->EditorState.WhichEditor == TILE)
+    {
+        // Vertical gridlines
+        for (int X = StartTile.X; X < DoNotCrossTile.X; ++X) {
+            f32 ThisLineWorldM = gBaseTileSideM * X;
+            v2f DestMin = GetScreenPxFromWorldM( v2f{ ThisLineWorldM, 0 }, pRenderParams);
+            DestMin.Y = 0;
+            v2f DestMax = DestMin + v2f{1.0f, (f32)WrappedOsFramebuf.Height};
+            DrawSimpleRect(&WrappedOsFramebuf, DestMin, DestMax, 0, 0, 0);
+        }
+
+        // Horizontal gridlines
+        for (int Y = StartTile.Y; Y < DoNotCrossTile.Y; ++Y) {
+            f32 ThisLineWorldM = gBaseTileSideM * Y;
+            v2f DestMin = GetScreenPxFromWorldM ( v2f{ 0, ThisLineWorldM }, pRenderParams);
+            DestMin.X = 0;
+            v2f DestMax = DestMin + v2f{ (f32)WrappedOsFramebuf.Width, 1.0f };
+            DrawSimpleRect(&WrappedOsFramebuf, DestMin, DestMax, 0, 0, 0);
+        }
+
+        //
+        // // Horizontal gridlines
+        // for (int Y = StartTile.Y; Y < DoNotCrossTile.Y; ++Y) {
+        //     v2f ThisLineWorldM = gBaseTileSideM
+        // }
+        //
+        // for (int X = StartTile.X; X < DoNotCrossTile.X; ++X) {
+        //     v2f ThisTileWorldM = gBaseTileSideM * v2f{ (f32)X, 0 };
+        //     v2f DestMin = 
+        //
+        // }
+        //
+        // // Vertical gridlines
+        // for (int X = 0; X < TilesToDrawX; ++X) {
+        //     v2f Min = {MinusDrawOffsetX + X * TileSidePx, 0};
+        //     v2f Max = {Min.X + 1, (f32)WrappedOsFramebuf.Height};
+        //     DrawSimpleRect(&WrappedOsFramebuf, Min, Max, 0, 0, 0);
+        // }
+        //
+        // undo_step Result = DrawTileEditor(&WrappedOsFramebuf, pGameState, pTransArena, MostTile);
+        // UpdateTileMapAfterEditorExit(pTileMap, Result);
+    }
     // else if (pGameState->EditorState.WhichEditor == PLAYER)
     // {
     //     DrawPlayerEditor(&WrappedOsFramebuf, pGameState, pTransArena);
