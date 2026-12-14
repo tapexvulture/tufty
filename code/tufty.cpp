@@ -380,6 +380,15 @@ PrepForNewFrame(arena *pTransArena, game_state *pGameState, f32 NewFpsReading, f
 
 // Debug strings stuff to do on every frame
     pGameState->EditorState.DebugStrings.PrepForNewFrame(dtForFrame);
+
+// Update camera state
+    camera_state *pCamState = &pGameState->EditorState.CameraState;
+    b32 LastFrameUsedFreeCamera = (pCamState->FreeMode == true);
+    if (gpDevKeys->C.EndedDown && gpDevKeys->C.HalfTransitionCount == 1) {
+        pCamState->FreeMode = !pCamState->FreeMode;
+        pGameState->EditorState.DebugStrings.PushNotification(1.0f, "Free cam");
+    }
+    gFreeCameraIsActive = (pCamState->FreeMode == true);
 }
 
 static v2f
@@ -410,23 +419,6 @@ ComputeVeloUpdate(v2f Acceleration, f32 dtForFrame)
     return Result;
 }
 
-static v2f
-GetScreenPxFromWorldM(v2f WorldM, v2f CameraM, v2f ScreenCenter, f32 PixelsPerMeter)
-{
-    // ScreenPx = ScreenCenter + PPM * (WorldM - CameraM)
-    v2f Result = ScreenCenter + PixelsPerMeter * (WorldM - CameraM);
-
-    return Result;
-}
-
-static v2f
-GetWorldMFromScreenPx(v2f ScreenPx, v2f CameraM, v2f ScreenCenter, f32 PixelsPerMeter)
-{
-    // WorldM = CameraM + (ScreenPx - ScreenCenter) / PPM
-    v2f Result = CameraM + (1.0f / PixelsPerMeter) * (ScreenPx - ScreenCenter);
-    return Result;
-}
-
 struct render_params
 {
     v2f CameraM;
@@ -435,27 +427,47 @@ struct render_params
 };
 
 static v2f
-ClampCamera(v2f PlayerM, v2f ScreenCenter, f32 PixelsPerMeter)
+GetScreenPxFromWorldM(v2f WorldM, const render_params *pRenderParams)
 {
-    v2f Result = PlayerM;
+    // ScreenPx = ScreenCenter + PPM * (WorldM - CameraM)
+    v2f Result = pRenderParams->ScreenCenter + pRenderParams->PixelsPerMeter * (WorldM - pRenderParams->CameraM);
 
-    v2f CameraMin = (1.0f / PixelsPerMeter) * ScreenCenter;
-    v2f WorldBounds = v2f{gMetersInWorldX, gMetersInWorldY};
-    v2f CameraMax = WorldBounds - (1.0f / PixelsPerMeter) * ScreenCenter;
+    return Result;
+}
 
+static v2f
+GetWorldMFromScreenPx(v2f ScreenPx, const render_params *pRenderParams)
+{
+    // WorldM = CameraM + (ScreenPx - ScreenCenter) / PPM
+    v2f Result = pRenderParams->CameraM + (1.0f / pRenderParams->PixelsPerMeter) * (ScreenPx - pRenderParams->ScreenCenter);
+    return Result;
+}
 
-
+static v2f
+ClampCamera(v2f PlayerM, v2f ScreenCenter, f32 PixelsPerMeter) 
+{
+    v2f HalfScreenM = (1.0f / PixelsPerMeter) * ScreenCenter;
+    v2f CamMin = v2f{HalfScreenM.X, HalfScreenM.Y};
+    v2f CamMax = v2f{gMetersInWorldX - HalfScreenM.X, gMetersInWorldY - HalfScreenM.Y};
     
+    f32 X = CamMin.X > PlayerM.X ? CamMin.X : PlayerM.X;
+    X = X < CamMax.X ? X : CamMax.X;
+    
+    f32 Y = CamMin.Y > PlayerM.Y ? CamMin.Y : PlayerM.Y;
+    Y = Y < CamMax.Y ? Y : CamMax.Y;
 
+    v2f Result = v2f{X, Y};
+    
+    return Result;
 }
 
 static render_params
-GetRenderParams(const game_offscreen_buffer *pOsFramebuf, v2f PlayerPos, v2f CameraPos, s32 ZoomLevel)
+GetRenderParams(f32 FramebufWidth, f32 FramebufHeight, v2f PlayerPos, v2f CameraPos, s32 ZoomLevel)
 {
     render_params Result = {};
 
     Result.PixelsPerMeter = GetPixelsPerMeterForZoomLevel(ZoomLevel);
-    Result.ScreenCenter = v2f{pOsFramebuf->Width * 0.5f, pOsFramebuf->Height * 0.5f};
+    Result.ScreenCenter = v2f{FramebufWidth * 0.5f, FramebufHeight * 0.5f};
 
     if (gFreeCameraIsActive) {
         Result.CameraM = CameraPos;
@@ -464,10 +476,8 @@ GetRenderParams(const game_offscreen_buffer *pOsFramebuf, v2f PlayerPos, v2f Cam
         Result.CameraM = ClampCamera(PlayerPos, Result.ScreenCenter, Result.PixelsPerMeter);
     }
 
-
     return Result;
 }
-
 
 /************************* @FunctionsEnd **************************/
 
@@ -476,17 +486,6 @@ GetRenderParams(const game_offscreen_buffer *pOsFramebuf, v2f PlayerPos, v2f Cam
 // #define GAME_UPDATE_AND_RENDER(name) void name(game_memory *Memory, game_input *pInput, game_offscreen_buffer *Buffer)
 extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 {
-    v2f WorldM = {34, 22};
-    v2f CameraM = {30, 20};
-    f32 PPM = 50;
-    v2f ScreenCenter = {960, 540};
-
-    v2f TestScreenPx = GetScreenPxFromWorldM(WorldM, CameraM, ScreenCenter, PPM);
-
-    v2f ScreenPx = {710, 434};
-    v2f TestWorldM = GetWorldMFromScreenPx(ScreenPx, CameraM, ScreenCenter, PPM);
-
-
     game_state *pGameState = (game_state *)pMemory->PermanentStorage;
     arena *pTransArena = (arena *)pMemory->TransientStorage;
 
@@ -631,7 +630,6 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
     /************************* @MainBegin **************************/
 
-    
     PrepForNewFrame(pTransArena, pGameState, pInput->Fps, pInput->dtForFrame);
     // Bitmap reloading notes:
     //      We have the following objectives:
@@ -660,19 +658,6 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     }
 
     /************************* @Controller **************************/
-    camera_state *pCamState = &pGameState->EditorState.CameraState;
-    b32 LastFrameUsedFreeCamera = (pCamState->FreeMode == true);
-    if (gpDevKeys->C.EndedDown && gpDevKeys->C.HalfTransitionCount == 1) {
-        pCamState->FreeMode = !pCamState->FreeMode;
-        pGameState->EditorState.DebugStrings.PushNotification(1.0f, "Free cam");
-    }
-    gFreeCameraIsActive = (pCamState->FreeMode == true);
-    if (gFreeCameraIsActive && LastFrameUsedFreeCamera == false) {
-        pPlayer->Velo = {};
-        pCamState->Velo = {};
-        pCamState->Pos = pPlayer->Pos;
-    }
-
     game_controller_input *pController = GetController(pInput, 0);
     v2f Acceleration = {};
     facing OldFacing = (facing)pPlayer->IsFacing;
@@ -708,6 +693,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
     /************************* @Physics **************************/
     if (gFreeCameraIsActive) {
+        camera_state *pCamState = &pGameState->EditorState.CameraState;
         Acceleration = ComputeAcceleration(Acceleration, pCamState->Velo, pController->Back.EndedDown);
         pCamState->Pos = ComputePosition(pCamState->Pos, pCamState->Velo, Acceleration, pInput->dtForFrame);
         pCamState->Velo += ComputeVeloUpdate(Acceleration, pInput->dtForFrame);
@@ -762,119 +748,85 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     WrappedOsFramebuf.BytesPerPixel = BPP;
     WrappedOsFramebuf.Pixels = (u8 *)pOsFramebuf->Memory;
 
+    render_params RenderParams = GetRenderParams(WrappedOsFramebuf.Width, WrappedOsFramebuf.Height, pPlayer->Pos,
+                                                 pGameState->EditorState.CameraState.Pos, pGameState->ZoomLevel);
+
     // Underlayer
     DrawSimpleRect_(&WrappedOsFramebuf, v2f{0, 0}, v2f{(f32)WrappedOsFramebuf.Width, (f32)WrappedOsFramebuf.Height}, 0.5f, 0.55f, 0.6f);
 
-    f32 TileSidePx = GetTileSideForZoomLevel(pGameState->ZoomLevel);
-    
-
 // @RenderTiles
-    v2f CameraPosInWorldPx = {};
-    v2f OffsetCameraWorldPxBy = {};
-    if (gFreeCameraIsActive) {
-        CameraPosInWorldPx = (TileSidePx / gBaseTileSideM) * pCamState->Pos;
-    }
-    else {
-        CameraPosInWorldPx = (TileSidePx / gBaseTileSideM) * pPlayer->Pos;
-        OffsetCameraWorldPxBy = ComputeCameraOffset(CameraPosInWorldPx, TileSidePx);
-        CameraPosInWorldPx += OffsetCameraWorldPxBy;
-    }
-
-    // Convert camera coords from world pixel space to tile space
-    f32 TilesToDrawXFloat = WrappedOsFramebuf.Width / TileSidePx;
-    f32 TilesToDrawYFloat = WrappedOsFramebuf.Height / TileSidePx;
-
-    f32 CameraTileXFloat = CameraPosInWorldPx.X / TileSidePx;
-    f32 LeftmostTileFloat = CameraTileXFloat - (TilesToDrawXFloat * 0.5f);
-    s32 LeftmostTile = floorf(LeftmostTileFloat);
-    f32 OffsetInLeftmostTile = LeftmostTileFloat - LeftmostTile;
-    f32 OffsetInLeftmostTile_Px = OffsetInLeftmostTile * TileSidePx;
-    s32 DrawOffsetX = RoundF32ToS32(OffsetInLeftmostTile_Px);
-    f32 MinusDrawOffsetX = -DrawOffsetX;
-
-    f32 CameraTileYFloat = CameraPosInWorldPx.Y / TileSidePx;
-    f32 UpmostTileFloat = CameraTileYFloat - (TilesToDrawYFloat * 0.5f);
-    s32 UpmostTile = floorf(UpmostTileFloat);
-    f32 OffsetInUpmostTile = UpmostTileFloat - UpmostTile;
-    f32 OffsetInUpmostTile_Px = OffsetInUpmostTile * TileSidePx;
-    s32 DrawOffsetY = RoundF32ToS32(OffsetInUpmostTile_Px);
-    f32 MinusDrawOffsetY = -DrawOffsetY;
-
-    v2f MostTile = {LeftmostTileFloat, UpmostTileFloat};
-
-    // Mouse position
-    v2i MouseTileCoords = GetTileCoordsFromMouseCoords(pGameState->ZoomLevel, MostTile);
-
-    s32 TilesToDrawX = (s32)ceilf(TilesToDrawXFloat + OffsetInLeftmostTile);
-    s32 TilesToDrawY = (s32)ceilf(TilesToDrawYFloat + OffsetInUpmostTile);
-
-    for (int Y = 0; Y < TilesToDrawY; ++Y) {
-        s32 YTileCoord = UpmostTile + Y;
-        f32 DestYMin = (f32)MinusDrawOffsetY + Y * TileSidePx;
-        for (int X = 0; X < TilesToDrawX; ++X) {
-            s32 XTileCoord = LeftmostTile + X;
-            v2i TileCoords = {XTileCoord, YTileCoord};
-            s32 TileValue = 0;
-            if (TileCoords.X >= 0 && TileCoords.Y >= 0) {
-                int Tile1D = Get1DTileCoordFrom2DCoordUnguarded(gTilesInWorldX, TileCoords);
-                TileValue = GetTileValueFrom1DCoordUnguarded(pTileMap->TileValues, Tile1D);
-            }
+    v2f WorldMOfTopLeftPixel = GetWorldMFromScreenPx(v2f{0, 0}, &RenderParams);
+    v2i StartTile = v2i{FloorF32ToS32(WorldMOfTopLeftPixel.X / gBaseTileSideM), 
+                            FloorF32ToS32(WorldMOfTopLeftPixel.Y / gBaseTileSideM)};
+    v2f WorldMOfBottomRightPixel = GetWorldMFromScreenPx( v2f{(f32)WrappedOsFramebuf.Width, 
+                                                              (f32)WrappedOsFramebuf.Height}, 
+                                                              &RenderParams);
+    v2i DoNotCrossTile = v2i{CeilingF32ToS32(WorldMOfBottomRightPixel.X / gBaseTileSideM),
+                                CeilingF32ToS32(WorldMOfBottomRightPixel.Y / gBaseTileSideM)};
+    for (int Y = StartTile.Y; Y < DoNotCrossTile.Y; ++Y) {
+        for (int X = StartTile.X; X < DoNotCrossTile.X; ++X) {
+            s32 TileValue = GetTileValueFrom2DCoordGuarded(pTileMap->TileValues, 
+                                                           v2i{X,Y},
+                                                           gTilesInWorldX,
+                                                           gTilesInWorldY);
             if (TileValue > 0) {
-                f32 DestXMin = (f32)MinusDrawOffsetX + X * TileSidePx;
-                v2f DestMin = {DestXMin, DestYMin};
-                v2f DestMax = DestMin + v2f{TileSidePx, TileSidePx};
                 meta_bitmap *pMetaBmp = pTileMap->TileTypes.Get(TileValue);
                 bitmap *pToDraw = &pMetaBmp->Bitmap;
+                v2f ThisTileWorldM = gBaseTileSideM * v2f{ (f32)X, 
+                                                           (f32)Y };
+                v2f DestMin = GetScreenPxFromWorldM(ThisTileWorldM, &RenderParams);
+                v2f NextTileWorldM = gBaseTileSideM * v2f{ (f32)(X+1),
+                                                           (f32)(Y+1)};
+                v2f DestMax = GetScreenPxFromWorldM(NextTileWorldM, &RenderParams);
                 ScaleAndBlitBitmap(&WrappedOsFramebuf, DestMin, DestMax, pToDraw);
             }
         }
     }
-
-    if (pGameState->EditorState.WhichEditor == TILE)
-    {
-        // Horizontal gridlines
-        for (int Y = 0; Y < TilesToDrawY; ++Y) {
-            v2f Min = {0, MinusDrawOffsetY + Y * TileSidePx};
-            v2f Max = {(f32)WrappedOsFramebuf.Width, Min.Y + 1};
-            DrawSimpleRect(&WrappedOsFramebuf, Min, Max, 0, 0, 0);
-        }
-
-        // Vertical gridlines
-        for (int X = 0; X < TilesToDrawX; ++X) {
-            v2f Min = {MinusDrawOffsetX + X * TileSidePx, 0};
-            v2f Max = {Min.X + 1, (f32)WrappedOsFramebuf.Height};
-            DrawSimpleRect(&WrappedOsFramebuf, Min, Max, 0, 0, 0);
-        }
-
-        undo_step Result = DrawTileEditor(&WrappedOsFramebuf, pGameState, pTransArena, MostTile);
-        UpdateTileMapAfterEditorExit(pTileMap, Result);
-    }
-    else if (pGameState->EditorState.WhichEditor == PLAYER)
-    {
-        DrawPlayerEditor(&WrappedOsFramebuf, pGameState, pTransArena);
-    }
-    else
-    {
-        // @RenderPlayer
-        bitmap *pToDraw = GetPlayerAnimationCelForThisFrame(pPlayer);
-
-        v2f ScreenCenter = v2f{WrappedOsFramebuf.Width * 0.5f, WrappedOsFramebuf.Height * 0.5f};
-        v2f PlayerRawScreenCoords = {ScreenCenter.X - OffsetCameraWorldPxBy.X,
-                                     ScreenCenter.Y - OffsetCameraWorldPxBy.Y};
-        s32 PlayerRelTileX = (s32)((PlayerRawScreenCoords.X - MinusDrawOffsetX) / TileSidePx);
-        s32 PlayerRelTileY = (s32)((PlayerRawScreenCoords.Y - MinusDrawOffsetY) / TileSidePx);
-
-        v2f HighlightTile = v2f{MinusDrawOffsetX + TileSidePx * (f32)PlayerRelTileX,
-                                MinusDrawOffsetY + TileSidePx * (f32)PlayerRelTileY};
-        v2f HighlightTileMax = HighlightTile + v2f{TileSidePx, TileSidePx}; 
-        DrawSpecialRect(&WrappedOsFramebuf, HighlightTile, HighlightTileMax, 
-                        rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
-
-        v2f PlayerMin = PlayerRawScreenCoords - v2f{TileSidePx * 0.5f, TileSidePx};
-        v2f PlayerMax = PlayerMin + v2f{TileSidePx, TileSidePx};
-
-        ScaleAndBlitCel(&WrappedOsFramebuf, PlayerMin, PlayerMax, pToDraw);
-    }
+    // if (pGameState->EditorState.WhichEditor == TILE)
+    // {
+    //     // Horizontal gridlines
+    //     for (int Y = 0; Y < TilesToDrawY; ++Y) {
+    //         v2f Min = {0, MinusDrawOffsetY + Y * TileSidePx};
+    //         v2f Max = {(f32)WrappedOsFramebuf.Width, Min.Y + 1};
+    //         DrawSimpleRect(&WrappedOsFramebuf, Min, Max, 0, 0, 0);
+    //     }
+    //
+    //     // Vertical gridlines
+    //     for (int X = 0; X < TilesToDrawX; ++X) {
+    //         v2f Min = {MinusDrawOffsetX + X * TileSidePx, 0};
+    //         v2f Max = {Min.X + 1, (f32)WrappedOsFramebuf.Height};
+    //         DrawSimpleRect(&WrappedOsFramebuf, Min, Max, 0, 0, 0);
+    //     }
+    //
+    //     undo_step Result = DrawTileEditor(&WrappedOsFramebuf, pGameState, pTransArena, MostTile);
+    //     UpdateTileMapAfterEditorExit(pTileMap, Result);
+    // }
+    // else if (pGameState->EditorState.WhichEditor == PLAYER)
+    // {
+    //     DrawPlayerEditor(&WrappedOsFramebuf, pGameState, pTransArena);
+    // }
+    // else
+    // {
+    //     // @RenderPlayer
+    //     bitmap *pToDraw = GetPlayerAnimationCelForThisFrame(pPlayer);
+    //
+    //     v2f ScreenCenter = v2f{WrappedOsFramebuf.Width * 0.5f, WrappedOsFramebuf.Height * 0.5f};
+    //     v2f PlayerRawScreenCoords = {ScreenCenter.X - OffsetCameraWorldPxBy.X,
+    //                                  ScreenCenter.Y - OffsetCameraWorldPxBy.Y};
+    //     s32 PlayerRelTileX = (s32)((PlayerRawScreenCoords.X - MinusDrawOffsetX) / TileSidePx);
+    //     s32 PlayerRelTileY = (s32)((PlayerRawScreenCoords.Y - MinusDrawOffsetY) / TileSidePx);
+    //
+    //     v2f HighlightTile = v2f{MinusDrawOffsetX + TileSidePx * (f32)PlayerRelTileX,
+    //                             MinusDrawOffsetY + TileSidePx * (f32)PlayerRelTileY};
+    //     v2f HighlightTileMax = HighlightTile + v2f{TileSidePx, TileSidePx}; 
+    //     DrawSpecialRect(&WrappedOsFramebuf, HighlightTile, HighlightTileMax, 
+    //                     rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
+    //
+    //     v2f PlayerMin = PlayerRawScreenCoords - v2f{TileSidePx * 0.5f, TileSidePx};
+    //     v2f PlayerMax = PlayerMin + v2f{TileSidePx, TileSidePx};
+    //
+    //     ScaleAndBlitCel(&WrappedOsFramebuf, PlayerMin, PlayerMax, pToDraw);
+    // }
 
     // Note MoveDown is the "S" key
     if (gpKeyboardController->MoveDown.EndedDown && gpDevKeys->Ctrl.EndedDown) {
@@ -890,12 +842,13 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
     debug_strings *pDebugStrings = &pGameState->EditorState.DebugStrings;
 
-    v2i PlayerTileCoords = {(s32)(pPlayer->Pos.X / gBaseTileSideM), (s32)(pPlayer->Pos.Y / gBaseTileSideM)}; 
-    pDebugStrings->PushAdHoc(pTransArena, "Player Tile X = %d\nPlayer Tile Y = %d", PlayerTileCoords.X, PlayerTileCoords.Y);
-    v2i CameraTileCoords = {(s32)CameraTileXFloat, (s32)CameraTileYFloat};
-    pDebugStrings->PushAdHoc(pTransArena, "Camera Tile X = %d\nCamera Tile Y = %d", CameraTileCoords.X, CameraTileCoords.Y);
-    pDebugStrings->PushAdHoc(pTransArena, "Mouse Tile X = %d\nMouse Tile Y = %d", MouseTileCoords.X, MouseTileCoords.Y);
-    pDebugStrings->PushAdHoc(pTransArena, "TACO REDPANDA BOOK HAPPY YAY");
+    // v2i PlayerTileCoords = {(s32)(pPlayer->Pos.X / gBaseTileSideM), (s32)(pPlayer->Pos.Y / gBaseTileSideM)}; 
+    // pDebugStrings->PushAdHoc(pTransArena, "Player Tile X = %d\nPlayer Tile Y = %d", PlayerTileCoords.X, PlayerTileCoords.Y);
+    // v2i CameraTileCoords = {(s32)CameraTileXFloat, (s32)CameraTileYFloat};
+    // pDebugStrings->PushAdHoc(pTransArena, "Camera Tile X = %d\nCamera Tile Y = %d", CameraTileCoords.X, CameraTileCoords.Y);
+    // pDebugStrings->PushAdHoc(pTransArena, "Mouse Tile X = %d\nMouse Tile Y = %d", MouseTileCoords.X, MouseTileCoords.Y);
+    // pDebugStrings->PushAdHoc(pTransArena, "TACO REDPANDA BOOK HAPPY YAY");
+    const camera_state *pCamState = &pGameState->EditorState.CameraState;
     if (gFreeCameraIsActive) {
         pDebugStrings->PushAdHoc(pTransArena, "FreeCam Pos X = %.1f\nFreeCam Pos Y = %.1f", pCamState->Pos.X, pCamState->Pos.Y);
         pDebugStrings->PushAdHoc(pTransArena, "FreeCam Velo X = %.1f\nFreeCam Velo Y = %.1f", pCamState->Velo.X, pCamState->Velo.Y);
