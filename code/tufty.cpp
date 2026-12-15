@@ -389,6 +389,10 @@ PrepForNewFrame(arena *pTransArena, game_state *pGameState, f32 NewFpsReading, f
         pGameState->EditorState.DebugStrings.PushNotification(1.0f, "Free cam");
     }
     gFreeCameraIsActive = (pCamState->FreeMode == true);
+    if (gFreeCameraIsActive && LastFrameUsedFreeCamera == false) {
+        pCamState->Velo = v2f{0, 0};
+        pCamState->Pos = pPlayer->Pos;
+    }
 }
 
 static v2f
@@ -476,6 +480,36 @@ GetRenderParams(f32 FramebufWidth, f32 FramebufHeight, v2f PlayerPos, v2f Camera
         Result.CameraM = ClampCamera(PlayerPos, Result.ScreenCenter, Result.PixelsPerMeter);
     }
 
+    return Result;
+}
+
+static v2i
+GetFlooredV2iFromV2f(v2f FloatVector)
+{
+    // Do not use this in high-load codepaths since it calls floorf
+    v2i Result = v2i{FloorF32ToS32(FloatVector.X), FloorF32ToS32(FloatVector.Y)};
+    return Result;
+}
+
+static v2f
+GetV2fFromV2i(v2i IntVector)
+{
+    v2f Result = {(f32)IntVector.X, (f32)IntVector.Y};
+    return Result;
+}
+
+static v2i
+Get2DTileCoordFromWorldM(v2f WorldM)
+{
+    WorldM = (1.0f / gBaseTileSideM) * WorldM;
+    v2i Result = GetFlooredV2iFromV2f(WorldM);
+    return Result;
+}
+
+static v2f
+GetWorldMOfTile(v2i Tile)
+{
+    v2f Result = gBaseTileSideM * GetV2fFromV2i(Tile);
     return Result;
 }
 
@@ -801,54 +835,27 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
             DrawSimpleRect(&WrappedOsFramebuf, DestMin, DestMax, 0, 0, 0);
         }
 
-        //
-        // // Horizontal gridlines
-        // for (int Y = StartTile.Y; Y < DoNotCrossTile.Y; ++Y) {
-        //     v2f ThisLineWorldM = gBaseTileSideM
-        // }
-        //
-        // for (int X = StartTile.X; X < DoNotCrossTile.X; ++X) {
-        //     v2f ThisTileWorldM = gBaseTileSideM * v2f{ (f32)X, 0 };
-        //     v2f DestMin = 
-        //
-        // }
-        //
-        // // Vertical gridlines
-        // for (int X = 0; X < TilesToDrawX; ++X) {
-        //     v2f Min = {MinusDrawOffsetX + X * TileSidePx, 0};
-        //     v2f Max = {Min.X + 1, (f32)WrappedOsFramebuf.Height};
-        //     DrawSimpleRect(&WrappedOsFramebuf, Min, Max, 0, 0, 0);
-        // }
-        //
         // undo_step Result = DrawTileEditor(&WrappedOsFramebuf, pGameState, pTransArena, MostTile);
         // UpdateTileMapAfterEditorExit(pTileMap, Result);
     }
-    // else if (pGameState->EditorState.WhichEditor == PLAYER)
-    // {
-    //     DrawPlayerEditor(&WrappedOsFramebuf, pGameState, pTransArena);
-    // }
-    // else
-    // {
-    //     // @RenderPlayer
-    //     bitmap *pToDraw = GetPlayerAnimationCelForThisFrame(pPlayer);
-    //
-    //     v2f ScreenCenter = v2f{WrappedOsFramebuf.Width * 0.5f, WrappedOsFramebuf.Height * 0.5f};
-    //     v2f PlayerRawScreenCoords = {ScreenCenter.X - OffsetCameraWorldPxBy.X,
-    //                                  ScreenCenter.Y - OffsetCameraWorldPxBy.Y};
-    //     s32 PlayerRelTileX = (s32)((PlayerRawScreenCoords.X - MinusDrawOffsetX) / TileSidePx);
-    //     s32 PlayerRelTileY = (s32)((PlayerRawScreenCoords.Y - MinusDrawOffsetY) / TileSidePx);
-    //
-    //     v2f HighlightTile = v2f{MinusDrawOffsetX + TileSidePx * (f32)PlayerRelTileX,
-    //                             MinusDrawOffsetY + TileSidePx * (f32)PlayerRelTileY};
-    //     v2f HighlightTileMax = HighlightTile + v2f{TileSidePx, TileSidePx}; 
-    //     DrawSpecialRect(&WrappedOsFramebuf, HighlightTile, HighlightTileMax, 
-    //                     rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
-    //
-    //     v2f PlayerMin = PlayerRawScreenCoords - v2f{TileSidePx * 0.5f, TileSidePx};
-    //     v2f PlayerMax = PlayerMin + v2f{TileSidePx, TileSidePx};
-    //
-    //     ScaleAndBlitCel(&WrappedOsFramebuf, PlayerMin, PlayerMax, pToDraw);
-    // }
+    // @RenderPlayer
+    bitmap *pToDraw = GetPlayerAnimationCelForThisFrame(pPlayer);
+
+    // Highlight the tile the player is standing on
+    v2i PlayerStandingOnTile = Get2DTileCoordFromWorldM(pPlayer->Pos);
+    v2f WorldMOfPlayerStandingOnTile = GetWorldMOfTile(PlayerStandingOnTile);
+    v2f DestMin = GetScreenPxFromWorldM(WorldMOfPlayerStandingOnTile, pRenderParams);
+    v2f WorldMOfTileBoundary = GetWorldMOfTile(v2i{PlayerStandingOnTile.X+1, PlayerStandingOnTile.Y+1});
+    v2f DestMax = GetScreenPxFromWorldM(WorldMOfTileBoundary, pRenderParams);
+    DrawSpecialRect(&WrappedOsFramebuf, DestMin, DestMax, 
+                    rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
+
+    // Draw the player
+    v2f PlayerScreenPx = GetScreenPxFromWorldM(pPlayer->Pos, pRenderParams);
+    f32 TileSidePx = gBaseTileSideM * pRenderParams->PixelsPerMeter;
+    v2f PlayerMin = PlayerScreenPx - v2f{TileSidePx * 0.5f, TileSidePx};
+    v2f PlayerMax = PlayerMin + v2f{TileSidePx, TileSidePx};
+    ScaleAndBlitCel(&WrappedOsFramebuf, PlayerMin, PlayerMax, pToDraw);
 
     // Note MoveDown is the "S" key
     if (gpKeyboardController->MoveDown.EndedDown && gpDevKeys->Ctrl.EndedDown) {
