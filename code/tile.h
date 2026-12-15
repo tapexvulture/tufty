@@ -25,14 +25,6 @@ SearchAndReplaceTileValue(tile_map *pTileMap, s32 GetsReplaced, s32 ReplaceWith)
     return NumValuesReplaced;
 }
 
-static int
-Get1DTileCoordFrom2DCoord(int NumCols, v2i CoordIn2D)
-{
-    assert(CoordIn2D.X >= 0);
-    assert(CoordIn2D.Y >= 0);
-    int Result = CoordIn2D.Y * gTilesInWorldX + CoordIn2D.X;
-    return Result;
-}
 
 static f32
 GetTileSideForZoomLevel(s32 ZoomLevel)
@@ -42,11 +34,22 @@ GetTileSideForZoomLevel(s32 ZoomLevel)
     return Result;
 }
 
+static f32
+GetPixelsPerMeterForZoomLevel(s32 ZoomLevel)
+{
+    f32 Result;
+    f32 TileSidePx = GetTileSideForZoomLevel(ZoomLevel);
+    Result = TileSidePx / gBaseTileSideM;
+    
+    return Result;
+}
+
 static v2i
 GetTileCoordsFromMouseCoords(s32 ZoomLevel, v2f MostTile)
 {
-    v2i Result = {};
-    f32 TileSidePx = GetTileSideForZoomLevel(ZoomLevel);
+    assert(-2 <= ZoomLevel && 2 >= ZoomLevel);
+    f32 TileSidePx = (f32)(16 << (ZoomLevel + 2));
+    v2i Result;
     Result.X = MostTile.X + gpMouse->X / TileSidePx;
     Result.Y = MostTile.Y + gpMouse->Y / TileSidePx;
     
@@ -54,9 +57,30 @@ GetTileCoordsFromMouseCoords(s32 ZoomLevel, v2f MostTile)
 }
 
 static s32
-GetTileValueFrom1DCoord(s32 *pTileValues, int CoordIn1D)
+Get1DTileCoordFrom2DCoordUnguarded(int NumCols, v2i CoordIn2D)
+{
+    int Result = CoordIn2D.Y * gTilesInWorldX + CoordIn2D.X;
+    return Result;
+}
+
+static s32
+GetTileValueFrom1DCoordUnguarded(s32 *pTileValues, int CoordIn1D)
 {
     s32 Result = pTileValues[CoordIn1D];
+    return Result;
+}
+
+static s32
+GetTileValueFrom2DCoordGuarded(s32 *pTileValues, v2i Tile, s32 MaxX, s32 MaxY)
+{
+    s32 Result = 0;
+
+    if (Tile.X >= 0 && Tile.Y >= 0 && 
+        Tile.X < gTilesInWorldX && Tile.Y < gTilesInWorldY) {
+            s32 CoordIn1D = Get1DTileCoordFrom2DCoordUnguarded(gTilesInWorldY, Tile);
+            Result = GetTileValueFrom1DCoordUnguarded(pTileValues, CoordIn1D);
+    }
+
     return Result;
 }
 

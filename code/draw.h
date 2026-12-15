@@ -648,8 +648,8 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena, v2f
                 // Figure out which tile they clicked on
                 v2i TileAsV2 = GetTileCoordsFromMouseCoords(pGameState->ZoomLevel, MostTile);
                 // NOTE: We are getting these from the temp this frame state struct instead of the tilemap. don't forget!!!
-                int HoveredIdx = Get1DTileCoordFrom2DCoord(gTilesInWorldX, TileAsV2);
-                s32 TileValue = GetTileValueFrom1DCoord(pThisFrameState->TileValues, HoveredIdx);
+                int HoveredIdx = Get1DTileCoordFrom2DCoordUnguarded(gTilesInWorldX, TileAsV2);
+                s32 TileValue = GetTileValueFrom1DCoordUnguarded(pThisFrameState->TileValues, HoveredIdx);
                 // If they clicked on an empty tile
                 if (TileValue == 0) {
                     meta_bitmap *pHeldTile = GetTileTypePointer(pTileMap, pCursorState->HeldSlot);
@@ -711,12 +711,12 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena, v2f
     }
     if (pCursorState->PrimaryMode == PAINTING && InBrowser == false && pHeldTile->IsPresent()) {
         v2i TileAsV2 = GetTileCoordsFromMouseCoords(pGameState->ZoomLevel, MostTile);
-        int HoveredIdx = Get1DTileCoordFrom2DCoord(gTilesInWorldX, TileAsV2);
+        int HoveredIdx = Get1DTileCoordFrom2DCoordUnguarded(gTilesInWorldX, TileAsV2);
         SetTileValue(pThisFrameState->TileValues, HoveredIdx, pCursorState->HeldSlot);
     }
     else if (pCursorState->SecondaryMode == PAINTING && InBrowser == false) {
         v2i TileAsV2 = GetTileCoordsFromMouseCoords(pGameState->ZoomLevel, MostTile);
-        int HoveredIdx = Get1DTileCoordFrom2DCoord(gTilesInWorldX, TileAsV2);
+        int HoveredIdx = Get1DTileCoordFrom2DCoordUnguarded(gTilesInWorldX, TileAsV2);
         SetTileValue(pThisFrameState->TileValues, HoveredIdx, 0);
     }
 
@@ -777,14 +777,11 @@ InitializeCursorState(cursor_state *pCursorState)
 }
 
 static v2f
-ComputeCameraOffset(v2f PlayerPos_M, f32 TileSidePx)
+ComputeCameraOffset(v2f CameraPosInWorldPx, f32 TileSidePx)
 {
     v2f Result = {};
-    // Convert world position in meters to world position in pixels
-    v2f CameraPosM = PlayerPos_M;
-    v2f CameraPosPx = (TileSidePx / gBaseTileSideM) * CameraPosM;
 
-    f32 CameraPxFromLeftBound = CameraPosPx.X;
+    f32 CameraPxFromLeftBound = CameraPosInWorldPx.X;
     f32 PxInWorld_X = gTilesInWorldX * TileSidePx;
     f32 CameraPxFromRightBound = PxInWorld_X - CameraPxFromLeftBound;
     f32 HalfScreenPx_X = RES_X * 0.5f;
@@ -792,7 +789,7 @@ ComputeCameraOffset(v2f PlayerPos_M, f32 TileSidePx)
     f32 OutOfBoundsPxRight = fmaxf(0, HalfScreenPx_X - CameraPxFromRightBound);
     Result.X = OutOfBoundsPxLeft - OutOfBoundsPxRight;
 
-    f32 CameraPxFromUpBound = CameraPosPx.Y;
+    f32 CameraPxFromUpBound = CameraPosInWorldPx.Y;
     f32 PxInWorld_Y = gTilesInWorldY * TileSidePx;
     f32 CameraPxFromDownBound = PxInWorld_Y - CameraPxFromUpBound;
     f32 HalfScreenPx_Y = RES_Y * 0.5f;
