@@ -421,7 +421,7 @@ struct arr_meta_bitmap
 
 };
 
-struct tile_map
+struct tilemap
 {
     reload_state ReloadState;
     arr_meta_bitmap TileTypes;
@@ -610,7 +610,7 @@ struct debug_strings
     key_pressed_notification_string *pNotificationStrings;
 
     void
-    PrepForNewFrame(f32 dtForFrame) 
+    NewFramePrep(f32 dtForFrame) 
     {
         AdHocNextEmptySlot = 1;
         for (int i = 1; i < NotificationCapacity; ++i) {
@@ -748,7 +748,7 @@ struct game_state
     arena FailBitmapsArena;
     meta_bitmap *pBagel;
     editor_state EditorState;
-    tile_map TileMap;
+    tilemap Tilemap;
     player Player;
     s32 ZoomLevel;
 };
@@ -780,6 +780,7 @@ static meta_bitmap *gpBagel;
 static game_controller_input *gpKeyboardController;
 static dev_keys *gpDevKeys;
 static game_mouse_input *gpMouse;
+static v2f gMousePx;
 static b32 gFreeCameraIsActive;
 
 // libraries
@@ -788,6 +789,7 @@ static b32 gFreeCameraIsActive;
 #include "stb_easy_font.h"
 
 // headers
+#include "render.h"
 #include "bitmap.h"
 #include "animation.h"
 #include "undo.h"

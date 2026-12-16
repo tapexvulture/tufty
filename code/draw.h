@@ -249,7 +249,7 @@ DEBUGPrintFps(bitmap *pDestBitmap, f32 NewFpsReading, arena *pDebugTextArena)
 }
 
 // static void
-// DEBUGPrintRowsCols(bitmap *Backbuf, arena *DebugTextArena, tile_map *TileMap)
+// DEBUGPrintRowsCols(bitmap *Backbuf, arena *DebugTextArena, tilemap *Tilemap)
 // {
 //     int OffsetFromGridX = 15;
 //     int OffsetFromGridY = 15;
@@ -258,10 +258,10 @@ DEBUGPrintFps(bitmap *pDestBitmap, f32 NewFpsReading, arena *pDebugTextArena)
 //
 //     // Cols
 //     for (int Col = 1;
-//          Col < TileMap->NumCols;
+//          Col < Tilemap->NumCols;
 //          ++Col)
 //     {
-//         int PrintX = Col * TileMap->TileSideInPixels + OffsetFromGridX; 
+//         int PrintX = Col * Tilemap->TileSideInPixels + OffsetFromGridX; 
 //         char Temp[3];
 //         snprintf(Temp, 3, "%d", Col);
 //         DEBUGDrawText(Backbuf, PrintX, OffsetFromGridY, Temp, DebugTextArena, color{0.9f, 0.2f, 0.5f, 1.0f});
@@ -269,10 +269,10 @@ DEBUGPrintFps(bitmap *pDestBitmap, f32 NewFpsReading, arena *pDebugTextArena)
 //
 //     // Rows
 //     for (int Row = 1;
-//          Row < TileMap->NumRows;
+//          Row < Tilemap->NumRows;
 //          ++Row)
 //     {
-//         int PrintY = Row * TileMap->TileSideInPixels + OffsetFromGridY; 
+//         int PrintY = Row * Tilemap->TileSideInPixels + OffsetFromGridY; 
 //         char Temp[3];
 //         snprintf(Temp, 3, "%d", Row);
 //         DEBUGDrawText(Backbuf, OffsetFromGridX, PrintY, Temp, DebugTextArena, color{0.9f, 0.2f, 0.5f, 1.0f});
@@ -313,7 +313,7 @@ static void
 UpdateCursorStateHoveredFrames(cursor_state *pCursorState)
 {
     pCursorState->LastFrameCoords = pCursorState->ThisFrameCoords;
-    pCursorState->ThisFrameCoords = v2f{(f32)gpMouse->X, (f32)gpMouse->Y};
+    pCursorState->ThisFrameCoords = gMousePx;
     if (pCursorState->ThisFrameCoords == pCursorState->LastFrameCoords) {
         ++pCursorState->HoveredFrames;
     }
@@ -323,6 +323,7 @@ UpdateCursorStateHoveredFrames(cursor_state *pCursorState)
 }
 
 
+#if 0
 static void
 DrawPlayerEditor(bitmap *pDestBitmap, game_state *pGameState, arena *pTransArena)
 {
@@ -516,32 +517,39 @@ DrawPlayerEditor(bitmap *pDestBitmap, game_state *pGameState, arena *pTransArena
         }
     }
 }
+#endif
 
 static undo_step
-DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena, v2f MostTile)
+DrawTileEditor(bitmap *pWrappedOsFramebuf, game_state *pGameState, arena *pTransArena, const render_params *pRenderParams)
 {
     editor_state *pEditorState = &pGameState->EditorState;
     undo_state *pUndoState = &pEditorState->UndoState;
-    tile_map *pTileMap = &pGameState->TileMap;
-    arr_meta_bitmap *pTileTypes = &pTileMap->TileTypes;
+    tilemap *pTilemap = &pGameState->Tilemap;
+    arr_meta_bitmap *pTileTypes = &pTilemap->TileTypes;
 
     ResetArena(&pUndoState->SingleFrameUndoArena);
 
     undo_step *pLastFrameState = PushNewUndoStep(&pUndoState->SingleFrameUndoArena);
-    WriteUndoStep(pLastFrameState, pTileMap->TileValues);
+    WriteUndoStep(pLastFrameState, pTilemap->TileValues);
     undo_step *pThisFrameState = PushNewUndoStep(&pUndoState->SingleFrameUndoArena);
-    WriteUndoStep(pThisFrameState, pTileMap->TileValues);
+    WriteUndoStep(pThisFrameState, pTilemap->TileValues);
 
-    v2f MouseCoords = {(f32)gpMouse->X, (f32)gpMouse->Y};
-    v2f BrowserMin = {(f32)(pBackbuf->Width * 0.8f), 0};
-    v2f BrowserMax = {(f32)(pBackbuf->Width), (f32)(pBackbuf->Height)};
+    v2f BrowserMin = {(f32)(pWrappedOsFramebuf->Width * 0.8f), 0};
+    v2f BrowserMax = {(f32)(pWrappedOsFramebuf->Width), (f32)(pWrappedOsFramebuf->Height)};
+    b32 MouseInWindow = IsInRect(gMousePx, v2f{0,0}, v2f{(f32)pWrappedOsFramebuf->Width, (f32)pWrappedOsFramebuf->Height});
+    b32 MouseInBrowser = IsInRect(gMousePx, BrowserMin, BrowserMax);
+    v2i MouseTile = GetTileCoordsFromMouseCoords(pRenderParams);
+    b32 MouseTileInTilemap = TileCoordIsInsideTilemap(MouseTile);
 
     menu_bitmap *pMenuTiles = PushArray(pTransArena, menu_bitmap, MAX_TILE_TYPES);
 
     // Panel
-    DrawSpecialRect(pBackbuf, BrowserMin, BrowserMax, rgb_color{0.5f, 0.5f, 0.5f, 0.85f}, rgb_color{});
 
-    DrawStbFont(pBackbuf, BrowserMin.X + 120, 80, "Tile Menu", pTransArena, rgb_color{1, 1, 1, 1}, 3.5);
+    // Draw background of  tile browser
+    DrawSpecialRect(pWrappedOsFramebuf, BrowserMin, BrowserMax, rgb_color{0.5f, 0.5f, 0.5f, 0.85f}, rgb_color{});
+
+    // Draw tile text of tile browser
+    DrawStbFont(pWrappedOsFramebuf, BrowserMin.X + 120, 80, "Tile Menu", pTransArena, rgb_color{1, 1, 1, 1}, 3.5);
 
     /***********MAKE ARRAY OF TILES TO DRAW**************/
     f32 Y = 160;
@@ -558,9 +566,9 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena, v2f
 
         pMenuTilesCursor->Slot = Slot;
         pMenuTilesCursor->TileMin = {X, Y};
-        pMenuTilesCursor->TileMax = pMenuTilesCursor->TileMin + v2f{pTileMap->TileSideInPixels, pTileMap->TileSideInPixels};
+        pMenuTilesCursor->TileMax = pMenuTilesCursor->TileMin + v2f{pTilemap->TileSideInPixels, pTilemap->TileSideInPixels};
 
-        if (IsInRect(MouseCoords, pMenuTilesCursor->TileMin, pMenuTilesCursor->TileMax)) {
+        if (IsInRect(gMousePx, pMenuTilesCursor->TileMin, pMenuTilesCursor->TileMax)) {
             pMenuHovered = pMenuTilesCursor;
         }
 
@@ -569,11 +577,11 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena, v2f
         {
             TilesDrawnInThisRow = 0;
             X = StartX;
-            Y += pTileMap->TileSideInPixels + InnerPadding;
+            Y += pTilemap->TileSideInPixels + InnerPadding;
         }
         else
         {
-            X += pTileMap->TileSideInPixels + InnerPadding;
+            X += pTilemap->TileSideInPixels + InnerPadding;
         }
 
         ++pMenuTilesCursor;
@@ -583,18 +591,12 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena, v2f
     int NumToDraw = pMenuTilesCursor - pMenuTiles;
     pMenuTilesCursor = pMenuTiles;
     for (int NthMenuTile = 0; NthMenuTile < NumToDraw; ++NthMenuTile, ++pMenuTilesCursor) {
-        meta_bitmap *pToDraw = GetTileTypePointer(pTileMap, pMenuTilesCursor->Slot);
-        bitmap *pBitmap = 0;
-        if (pToDraw->IsMissing()) {
-            pBitmap = &gpBagel->Bitmap;
-        }
-        else {
-            pBitmap = &pToDraw->Bitmap;
-        }
-        ScaleAndBlitBitmap(pBackbuf, pMenuTilesCursor->TileMin, pMenuTilesCursor->TileMax, pBitmap);
+        meta_bitmap *pToDraw = pTilemap->TileTypes.Get(pMenuTilesCursor->Slot);
+        bitmap *pBitmap = &pToDraw->Bitmap;
+        ScaleAndBlitBitmap(pWrappedOsFramebuf, pMenuTilesCursor->TileMin, pMenuTilesCursor->TileMax, pBitmap);
         v2f OutlineMin = {pMenuTilesCursor->TileMin.X-1, pMenuTilesCursor->TileMin.Y-1};
         v2f OutlineMax = {pMenuTilesCursor->TileMax.X+1, pMenuTilesCursor->TileMax.Y+1};
-        DrawSpecialRect(pBackbuf, OutlineMin, OutlineMax, rgb_color{}, rgb_color{0, 0, 0, 1});
+        DrawSpecialRect(pWrappedOsFramebuf, OutlineMin, OutlineMax, rgb_color{}, rgb_color{0, 0, 0, 1});
     }
 
     cursor_state *pCursorState = &pGameState->EditorState.CursorState;
@@ -602,17 +604,14 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena, v2f
     if (pMenuHovered != nullptr) {
         v2f OutlineMin = {pMenuHovered->TileMin.X-1, pMenuHovered->TileMin.Y-1};
         v2f OutlineMax = {pMenuHovered->TileMax.X+1, pMenuHovered->TileMax.Y+1};
-        DrawSpecialRect(pBackbuf, OutlineMin, OutlineMax, rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
+        DrawSpecialRect(pWrappedOsFramebuf, OutlineMin, OutlineMax, rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
         if (pCursorState->HoveredFrames >= 30) {
-            meta_bitmap *pHoveredBitmap = GetTileTypePointer(pTileMap, pMenuHovered->Slot);
-            DrawFilepathTooltip(pBackbuf, pTransArena, MouseCoords, pHoveredBitmap);
+            meta_bitmap *pHoveredBitmap = pTilemap->TileTypes.Get(pMenuHovered->Slot);
+            DrawFilepathTooltip(pWrappedOsFramebuf, pTransArena, gMousePx, pHoveredBitmap);
         }
     }
 
     /*********** UPDATE CURSOR STATE **************/
-    b32 InBackbuf = IsInRect(MouseCoords, v2f{0,0}, v2f{(f32)pBackbuf->Width, (f32)pBackbuf->Height});
-    b32 InBrowser = IsInRect(MouseCoords, BrowserMin, BrowserMax);
-
     // Primary
     if (gpMouse->Primary.EndedDown == false) {
         pCursorState->PrimaryMode = IDLE;
@@ -629,42 +628,39 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena, v2f
                 //      If they are holding a valid tile, replace
                 //      the missing tile with the held one, and
                 //      set held tile to nil.
-                meta_bitmap *pHoveredBitmap = GetTileTypePointer(pTileMap, pMenuHovered->Slot);
-                meta_bitmap *pHeldBitmap = GetTileTypePointer(pTileMap, pCursorState->HeldSlot);
+                meta_bitmap *pHoveredBitmap = pTilemap->TileTypes.Get(pMenuHovered->Slot);
+                meta_bitmap *pHeldBitmap = pTilemap->TileTypes.Get(pCursorState->HeldSlot);
                 if(pHoveredBitmap->IsMissing() && pHeldBitmap->IsPresent()) {
-                    pTileMap->TileTypes.ReplaceSlotAWithSlotB(pMenuHovered->Slot, pCursorState->HeldSlot);
-                    SearchAndReplaceTileValue(pTileMap, pMenuHovered->Slot, pCursorState->HeldSlot);
+                    pTilemap->TileTypes.ReplaceSlotAWithSlotB(pMenuHovered->Slot, pCursorState->HeldSlot);
+                    SearchAndReplaceTileValue(pTilemap, pMenuHovered->Slot, pCursorState->HeldSlot);
                     SetHeldBitmapToNil(pCursorState);
                 }
                 // Else if the tile they clicked on is valid, replace current held tile
                 //      with clicked tile
                 else if (pHoveredBitmap->IsPresent()) {
-                    ChangeHeldTileType(pTileMap, pCursorState, pMenuHovered->Slot);
+                    ChangeHeldTileType(pCursorState, pMenuHovered->Slot);
                 }
             }
 
             // Else if they clicked in the tilemap
-            else if (InBackbuf && !InBrowser) {
-                // Figure out which tile they clicked on
-                v2i TileAsV2 = GetTileCoordsFromMouseCoords(pGameState->ZoomLevel, MostTile);
-                // NOTE: We are getting these from the temp this frame state struct instead of the tilemap. don't forget!!!
-                int HoveredIdx = Get1DTileCoordFrom2DCoordUnguarded(gTilesInWorldX, TileAsV2);
-                s32 TileValue = GetTileValueFrom1DCoordUnguarded(pThisFrameState->TileValues, HoveredIdx);
-                // If they clicked on an empty tile
-                if (TileValue == 0) {
-                    meta_bitmap *pHeldTile = GetTileTypePointer(pTileMap, pCursorState->HeldSlot);
-                    // And they are holding a valid tile
-                    if (pHeldTile->IsPresent()) {
-                        // Start painting, unless user is already secondary painting
-                        if (pCursorState->SecondaryMode != PAINTING) {
-                            pCursorState->PrimaryMode = PAINTING;
+            else if (MouseInWindow && 
+                     MouseInBrowser == false && 
+                     MouseTileInTilemap) {
+                        // And they are holding a valid tile
+                        meta_bitmap *pHeldTile = pTilemap->TileTypes.Get(pCursorState->HeldSlot);
+                        if (pHeldTile->IsPresent()) {
+                            // Go to painting, unless user is already secondary painting
+                            if (pCursorState->SecondaryMode != PAINTING) {
+                                pCursorState->PrimaryMode = PAINTING;
+                            }
                         }
-                    }
-                }
-                // Else, they clicked on a valid tile. Pick it up.
-                else {
-                    ChangeHeldTileType(pTileMap, pCursorState, TileValue);
-                }
+                        // If not holding a tile, pick up the one under the cursor, unless it's empty
+                        else {
+                            s32 TileValue = GetTileValue(pThisFrameState->TileValues, MouseTile); 
+                            if (TileValue > 0) {
+                                ChangeHeldTileType(pCursorState, TileValue);
+                            }
+                        }
             }
     }
 
@@ -672,18 +668,25 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena, v2f
     if (gpMouse->Secondary.EndedDown == false) {
         pCursorState->SecondaryMode = IDLE;
     }
+
+    // If they clicked the secondary mouse button
     if (pCursorState->SecondaryMode==IDLE &&
         gpMouse->Secondary.EndedDown &&
-        gpMouse->Secondary.HalfTransitionCount==1) {
+        gpMouse->Secondary.HalfTransitionCount == 1) {
+
             pCursorState->SecondaryMode = CONSUMED;
-            b32 InBackbuf = IsInRect(MouseCoords, v2f{0,0}, v2f{(f32)pBackbuf->Width, (f32)pBackbuf->Height});
-            b32 InBrowser = IsInRect(MouseCoords, BrowserMin, BrowserMax);
-            meta_bitmap *pHeldTileType = GetTileTypePointer(pTileMap, pCursorState->HeldSlot);
+            meta_bitmap *pHeldTileType = pTilemap->TileTypes.Get(pCursorState->HeldSlot);
+
+            // If they are holding a tile, drop it
             if (pHeldTileType->IsPresent()) {
                 SetHeldBitmapToNil(pCursorState);
             }
+            // Otherwise, check if they are inside the tilemap, and if so, begin painting,
+            //      provided they are not already painting with the primary mouse button
             else {
-                if (InBackbuf && !InBrowser) {
+                if (MouseInWindow && 
+                    MouseInBrowser == false &&
+                    MouseTileInTilemap) {
                     if (pCursorState->PrimaryMode != PAINTING) {
                         pCursorState->SecondaryMode = PAINTING;
                     }
@@ -692,32 +695,33 @@ DrawTileEditor(bitmap *pBackbuf, game_state *pGameState, arena *pTransArena, v2f
     }
 
     // Drawing
-
-    if (InBackbuf == true && InBrowser == false) {
-        v2i RawTileCoords = GetTileCoordsFromMouseCoords(pGameState->ZoomLevel, MostTile);
-        f32 TileSidePx = GetTileSideForZoomLevel(pGameState->ZoomLevel);
-        v2f HilightTileMin = {TileSidePx * (RawTileCoords.X - MostTile.X),
-                                TileSidePx * (RawTileCoords.Y - MostTile.Y)};
-        v2f HilightTileMax = HilightTileMin + v2f{TileSidePx, TileSidePx};
-        v2f OutlineMin = {HilightTileMin.X + 1, HilightTileMin.Y + 1};
-        v2f OutlineMax = {HilightTileMax.X + 1, HilightTileMax.Y + 1};
-        DrawSpecialRect(pBackbuf, OutlineMin, OutlineMax, rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
+    if (MouseInWindow && 
+        MouseInBrowser == false &&
+        MouseTileInTilemap) {
+            // Outline the tile in the tilemap that the mouse is hovering over
+            v2f MouseTileWorldMMin = GetWorldMFromTileCoord(MouseTile);
+            v2f OutlineMin = GetScreenPxFromWorldM(MouseTileWorldMMin, pRenderParams);
+            v2f MouseTileWorldMMax = GetWorldMFromTileCoord( v2i{MouseTile.X+1, MouseTile.Y+1} );
+            v2f OutlineMax = GetScreenPxFromWorldM(MouseTileWorldMMax, pRenderParams);
+            DrawSpecialRect(pWrappedOsFramebuf, OutlineMin, OutlineMax, rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
     }
 
-    meta_bitmap *pHeldTile = GetTileTypePointer(pTileMap, pCursorState->HeldSlot);
+    meta_bitmap *pHeldTile = pTilemap->TileTypes.Get(pCursorState->HeldSlot);
     if (pHeldTile->IsPresent())
     {
-        DrawHeldTile(pBackbuf, MouseCoords, &pHeldTile->Bitmap);
+        DrawHeldTile(pWrappedOsFramebuf, &pHeldTile->Bitmap);
     }
-    if (pCursorState->PrimaryMode == PAINTING && InBrowser == false && pHeldTile->IsPresent()) {
-        v2i TileAsV2 = GetTileCoordsFromMouseCoords(pGameState->ZoomLevel, MostTile);
-        int HoveredIdx = Get1DTileCoordFrom2DCoordUnguarded(gTilesInWorldX, TileAsV2);
-        SetTileValue(pThisFrameState->TileValues, HoveredIdx, pCursorState->HeldSlot);
+    // If painting, not in browser, and the mouse is inside the tilemap...
+    if (pCursorState->PrimaryMode == PAINTING && 
+        MouseInBrowser == false && 
+        MouseTileInTilemap && 
+        pHeldTile->IsPresent()) {
+            SetTileValue(pThisFrameState->TileValues, MouseTile, pCursorState->HeldSlot);
     }
-    else if (pCursorState->SecondaryMode == PAINTING && InBrowser == false) {
-        v2i TileAsV2 = GetTileCoordsFromMouseCoords(pGameState->ZoomLevel, MostTile);
-        int HoveredIdx = Get1DTileCoordFrom2DCoordUnguarded(gTilesInWorldX, TileAsV2);
-        SetTileValue(pThisFrameState->TileValues, HoveredIdx, 0);
+    else if (pCursorState->SecondaryMode == PAINTING && 
+             MouseInBrowser == false &&
+             MouseTileInTilemap) {
+                SetTileValue(pThisFrameState->TileValues, MouseTile, 0);
     }
 
     // If the user made a change to the tile map, store the current state 
@@ -799,3 +803,66 @@ ComputeCameraOffset(v2f CameraPosInWorldPx, f32 TileSidePx)
 
     return Result;
 }
+
+static void
+DrawDebugText(bitmap *pWrappedOsFramebuf, arena *pTempArena, debug_strings *pDebugStrings)
+{
+    // Draw fps readout
+    DrawStbFont(pWrappedOsFramebuf, (pWrappedOsFramebuf->Width * 0.9f), 30.0f, 
+                pDebugStrings->FpsReadoutString.Data, pTempArena, rgb_color{0.9f, 0.2f, 0.5f, 1.0f});
+
+    // Draw ad hoc debug strings
+    int AdHocStringsHeight = 0;
+    for (int Slot = 1; Slot < pDebugStrings->AdHocNextEmptySlot; ++Slot) {
+        string *pString = pDebugStrings->GetAdHocString(Slot);
+        AdHocStringsHeight += stb_easy_font_height(pString->Data);
+    }
+
+    f32 AdHocScale = 3.5f;
+    if (AdHocStringsHeight > pWrappedOsFramebuf->Height) {
+        AdHocScale *= pWrappedOsFramebuf->Height / AdHocStringsHeight;
+    }
+
+    f32 AdHocLineSpacing = stb_easy_font_height("\n") * AdHocScale;
+
+    f32 AdHocX = pWrappedOsFramebuf->Width * 0.025f;
+    f32 AdHocY = pWrappedOsFramebuf->Height * 0.025f;
+    f32 GoldenRatioStep = TWO_PI * 0.61803398874;
+    rgb_color Rgb = {1.0f, 0, 0, 1.0f};
+    hsv_color Hsv = RgbToHsv(Rgb);
+    for (int i = 1; i < pDebugStrings->AdHocNextEmptySlot; ++i) {
+        string *pString = pDebugStrings->GetAdHocString(i);
+        DrawStbFont(pWrappedOsFramebuf, AdHocX, AdHocY, pString->Data, pTempArena, Rgb, AdHocScale);
+        Hsv.H += GoldenRatioStep;
+        if (Hsv.H > TWO_PI) {
+            Hsv.H -= TWO_PI;
+        }
+        Rgb = HsvToRgb(Hsv);
+        AdHocY += AdHocLineSpacing;
+        for (int i = 0; i < pString->Len; ++i) {
+            if (pString->Data[i] == '\n') {
+                AdHocY += AdHocLineSpacing;
+            }
+        }
+    }
+
+    // Draw notification strings, which just indicate an event occurred, e.g., undo/redo.
+    //      Unlike with ad hoc strings, we assume these will never exceed the buffer 
+    //      height with our usual font drawing scale and do not do anything to ensure 
+    //      we don't draw off the edge of the screen.
+    f32 NotificationScale = 3.5f;
+    f32 NotificationLineSpacing = stb_easy_font_height("\n") * NotificationScale;
+    v2f NotificationOrigin = {pWrappedOsFramebuf->Width * 0.9f, pWrappedOsFramebuf->Height * 0.95f};
+    f32 NotificationY = NotificationOrigin.Y;
+
+    for (int i = 1; i < pDebugStrings->NotificationCapacity; ++i) {
+        key_pressed_notification_string *pNotification = pDebugStrings->GetNotification(i);
+        if (pDebugStrings->IsNotificationStringValid(pNotification)) {
+            f32 Opacity = 1.0f - (pNotification->Elapsed / pNotification->Duration);
+            DrawStbFont(pWrappedOsFramebuf, NotificationOrigin.X, NotificationY, 
+                        pNotification->String.Data, pTempArena, rgb_color{1.0f, 1.0f, 1.0f, Opacity});
+            NotificationY -= NotificationLineSpacing;
+        }
+    }
+}
+

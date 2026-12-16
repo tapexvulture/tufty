@@ -198,9 +198,9 @@ UpdateBitmapList(meta_bitmap *pMetaBitmapsList,
 }
 
 static void
-LoadTileBitmapsDir(tile_map *pTileMap, arena *pTransArena)
+LoadTileBitmapsDir(tilemap *pTilemap, arena *pTransArena)
 {
-    arr_meta_bitmap *pTileTypes = &pTileMap->TileTypes;
+    arr_meta_bitmap *pTileTypes = &pTilemap->TileTypes;
     ResetArena(&pTileTypes->PixelsArena);
 
     // Clear bitmap structs in tile types array
@@ -228,7 +228,7 @@ LoadTileBitmapsDir(tile_map *pTileMap, arena *pTransArena)
         }
     }
 
-    pTileMap->ReloadState.LastWriteTime = GetDirWriteTime("tiles");
+    pTilemap->ReloadState.LastWriteTime = GetDirWriteTime("tiles");
 }
 
 
@@ -403,9 +403,9 @@ ScaleAndBlitCel(bitmap *pDestBitmap, v2f Min, v2f Max, bitmap *pSrcBitmap)
     }
 }
 static void
-DrawHeldTile(bitmap *pDestBitmap, v2f MouseCoords, bitmap *pSrcBitmap)
+DrawHeldTile(bitmap *pDestBitmap, bitmap *pSrcBitmap)
 {
-    v2f Min = MouseCoords + v2f{20.0f, 20.0f};
+    v2f Min = gMousePx + v2f{20.0f, 20.0f};
     v2f Max = Min + v2f{30.0f, 30.0f};
     ScaleAndBlitBitmap(pDestBitmap, Min, Max, pSrcBitmap);
 }
@@ -440,7 +440,7 @@ ChangeHeldPlayerMetaBitmap(player *pPlayer, cursor_state *pCursorState,
 }
 
 static void
-ChangeHeldTileType(tile_map *pTileMap, cursor_state *pCursorState, int NewSlot)
+ChangeHeldTileType(cursor_state *pCursorState, int NewSlot)
 {
     pCursorState->HeldSlot = NewSlot;
 }

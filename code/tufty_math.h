@@ -52,4 +52,17 @@ Dot(v2f A, v2f B)
     return Result;
 }
 
+static v2i
+GetFlooredV2iFromV2f(v2f FloatVector)
+{
+    // Do not use this in high-load codepaths since it calls floorf
+    v2i Result = v2i{FloorF32ToS32(FloatVector.X), FloorF32ToS32(FloatVector.Y)};
+    return Result;
+}
 
+static v2f
+GetV2fFromV2i(v2i IntVector)
+{
+    v2f Result = {(f32)IntVector.X, (f32)IntVector.Y};
+    return Result;
+}
