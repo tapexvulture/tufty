@@ -598,7 +598,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
             DrawSimpleRect(&WrappedOsFramebuf, DrawMinScreenPx, DrawMaxScreenPx, 0, 0, 0);
         }
 
-        undo_step Result = DrawTileEditor(&WrappedOsFramebuf, pGameState, pTransArena, pRenderParams);
+        undo_step Result = DrawTileEditor(&WrappedOsFramebuf, pGameState, pTransArena, pRenderParams, pInput->dtForFrame);
         UpdateTilemapAfterEditorExit(pTilemap, Result);
     }
     // Note MoveDown is the "S" key

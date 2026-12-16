@@ -556,7 +556,7 @@ struct cursor_state
     mouse_mode SecondaryMode;
     v2f ThisFrameCoords;
     v2f LastFrameCoords;
-    u64 HoveredFrames;
+    f32 HoverTime;
     int HeldFacingIdx;
     int HeldSlot;
 };

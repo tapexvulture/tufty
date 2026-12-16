@@ -310,15 +310,15 @@ DEBUGDrawFadingText(bitmap *pDestBitmap, fading_text *pFadingText,
 }
 
 static void
-UpdateCursorStateHoveredFrames(cursor_state *pCursorState)
+UpdateCursorStateHoverTime(cursor_state *pCursorState, f32 dtForFrame)
 {
     pCursorState->LastFrameCoords = pCursorState->ThisFrameCoords;
     pCursorState->ThisFrameCoords = gMousePx;
     if (pCursorState->ThisFrameCoords == pCursorState->LastFrameCoords) {
-        ++pCursorState->HoveredFrames;
+        pCursorState->HoverTime += dtForFrame;
     }
     else {
-        pCursorState->HoveredFrames = 0;
+        pCursorState->HoverTime = 0;
     }
 }
 
@@ -520,7 +520,11 @@ DrawPlayerEditor(bitmap *pDestBitmap, game_state *pGameState, arena *pTransArena
 #endif
 
 static undo_step
-DrawTileEditor(bitmap *pWrappedOsFramebuf, game_state *pGameState, arena *pTransArena, const render_params *pRenderParams)
+DrawTileEditor(bitmap *pWrappedOsFramebuf, 
+               game_state *pGameState, 
+               arena *pTransArena, 
+               const render_params *pRenderParams,
+               f32 dtForFrame)
 {
     editor_state *pEditorState = &pGameState->EditorState;
     undo_state *pUndoState = &pEditorState->UndoState;
@@ -599,20 +603,24 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf, game_state *pGameState, arena *pTrans
         DrawSpecialRect(pWrappedOsFramebuf, OutlineMin, OutlineMax, rgb_color{}, rgb_color{0, 0, 0, 1});
     }
 
-    cursor_state *pCursorState = &pGameState->EditorState.CursorState;
-    UpdateCursorStateHoveredFrames(pCursorState);
     if (pMenuHovered != nullptr) {
         v2f OutlineMin = {pMenuHovered->TileMin.X-1, pMenuHovered->TileMin.Y-1};
         v2f OutlineMax = {pMenuHovered->TileMax.X+1, pMenuHovered->TileMax.Y+1};
         DrawSpecialRect(pWrappedOsFramebuf, OutlineMin, OutlineMax, rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
-        if (pCursorState->HoveredFrames >= 30) {
+        // If hovering for a half second or more
+        if (pCursorState->HoverTime >= 0.5f) {
             meta_bitmap *pHoveredBitmap = pTilemap->TileTypes.Get(pMenuHovered->Slot);
             DrawFilepathTooltip(pWrappedOsFramebuf, pTransArena, gMousePx, pHoveredBitmap);
         }
     }
 
     /*********** UPDATE CURSOR STATE **************/
-    // Primary
+
+    // Hover time
+    cursor_state *pCursorState = &pGameState->EditorState.CursorState;
+    UpdateCursorStateHoverTime(pCursorState, dtForFrame);
+
+    // What mode primary button is in
     if (gpMouse->Primary.EndedDown == false) {
         pCursorState->PrimaryMode = IDLE;
     }
@@ -664,7 +672,7 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf, game_state *pGameState, arena *pTrans
             }
     }
 
-    // Secondary cursor state
+    // What mode secondary button is in
     if (gpMouse->Secondary.EndedDown == false) {
         pCursorState->SecondaryMode = IDLE;
     }
@@ -694,34 +702,52 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf, game_state *pGameState, arena *pTrans
             }
     }
 
-    // Drawing
-    if (MouseInWindow && 
-        MouseInBrowser == false &&
-        MouseTileInTilemap) {
-            // Outline the tile in the tilemap that the mouse is hovering over
-            v2f MouseTileWorldMMin = GetWorldMFromTileCoord(MouseTile);
-            v2f OutlineMin = GetScreenPxFromWorldM(MouseTileWorldMMin, pRenderParams);
-            v2f MouseTileWorldMMax = GetWorldMFromTileCoord( v2i{MouseTile.X+1, MouseTile.Y+1} );
-            v2f OutlineMax = GetScreenPxFromWorldM(MouseTileWorldMMax, pRenderParams);
-            DrawSpecialRect(pWrappedOsFramebuf, OutlineMin, OutlineMax, rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
-    }
+    // ---Drawing---
 
-    meta_bitmap *pHeldTile = pTilemap->TileTypes.Get(pCursorState->HeldSlot);
-    if (pHeldTile->IsPresent())
-    {
-        DrawHeldTile(pWrappedOsFramebuf, &pHeldTile->Bitmap);
-    }
-    // If painting, not in browser, and the mouse is inside the tilemap...
-    if (pCursorState->PrimaryMode == PAINTING && 
-        MouseInBrowser == false && 
-        MouseTileInTilemap && 
-        pHeldTile->IsPresent()) {
-            SetTileValue(pThisFrameState->TileValues, MouseTile, pCursorState->HeldSlot);
-    }
-    else if (pCursorState->SecondaryMode == PAINTING && 
-             MouseInBrowser == false &&
-             MouseTileInTilemap) {
-                SetTileValue(pThisFrameState->TileValues, MouseTile, 0);
+    // Mouse cursor stuff. Do nothing related to the cursor if it's not in the window.
+    if (MouseInWindow) {
+
+        meta_bitmap *pHeldTile = pTilemap->TileTypes.Get(pCursorState->HeldSlot);
+        if (pHeldTile->IsPresent())
+        {
+            DrawHeldTile(pWrappedOsFramebuf, &pHeldTile->Bitmap);
+        }
+
+        if (MouseInBrowser) {
+            if (pCursorState->HoverTime >= 0.5f 
+                && pMenuHovered != nullptr) {
+                    DrawFilepathTooltip(pWrappedOsFramebuf, pTransArena, gMousePx, pHoveredBitmap);
+            }
+        }
+        else if (MouseTileInTilemap) { 
+                // Outline the tile in the tilemap that the mouse is hovering over
+                v2f MouseTileWorldMMin = GetWorldMFromTileCoord(MouseTile);
+                v2f OutlineMin = GetScreenPxFromWorldM(MouseTileWorldMMin, pRenderParams);
+                v2f MouseTileWorldMMax = GetWorldMFromTileCoord( v2i{MouseTile.X+1, MouseTile.Y+1} );
+                v2f OutlineMax = GetScreenPxFromWorldM(MouseTileWorldMMax, pRenderParams);
+                DrawSpecialRect(pWrappedOsFramebuf, OutlineMin, OutlineMax, rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
+
+                if (pCursorState->HoverTime >= 0.5f) {
+                    s32 HoveredTileValue = GetTileValue(pThisFrameState->TileValues, MouseTile);
+                    meta_bitmap *pHoveredTileType = pTileMap->TileTypes.Get(HoveredTileValue);
+                    if (pHoveredTileType->IsMissing()) {
+                        DrawFilepathTooltip(pWrappedOsFramebuf, pTransArena, gMousePx, pHoveredTileType);
+                    }
+                }
+
+                // If 
+                if (pCursorState->PrimaryMode == PAINTING 
+                    && pHeldTile->IsPresent()) {
+                        SetTileValue(pThisFrameState->TileValues, MouseTile, pCursorState->HeldSlot);
+                }
+                // If painting, not in browser, and the mouse is inside the tilemap...
+                else if (pCursorState->SecondaryMode == PAINTING && 
+                         MouseInBrowser == false &&
+                         MouseTileInTilemap) {
+                        SetTileValue(pThisFrameState->TileValues, MouseTile, 0);
+                }
+        }
+
     }
 
     // If the user made a change to the tile map, store the current state 
