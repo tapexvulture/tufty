@@ -337,7 +337,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
         // Tile types, i.e., the tiles that populate the tiles menu in the editor
         arr_meta_bitmap *pTileTypes = &pTilemap->TileTypes;
-        pTileTypes->Capacity = MAX_TILE_TYPES+1;
+        pTileTypes->Capacity = MAX_TILE_TYPES;
         pTileTypes->NextEmptySlot = 1;
         pTilemap->ReloadState.WaitState = READY_TO_RELOAD;
         LoadTileBitmapsDir(pTilemap, pTransArena);
@@ -349,13 +349,18 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         for (int NthTile = 0; NthTile < gTotalTilesInWorld; ++NthTile) {
             if (RandomF64InRange(&pGameState->RandomSeries, 0.0, 1.0) <= 0.33f) {
                 pTilemap->TileValues[NthTile] = 
-                    RandomS32InRange(&pGameState->RandomSeries, 1, 
-                                     CountBitmaps(pTilemap->TileTypes.Data, pTilemap->TileTypes.Capacity));
+                    RandomS32InRange(&pGameState->RandomSeries, 1, pTileTypes->CountNonEmptySlots());
             }
         }
 
         // UNDO
+        // Write the initial state of the game into the first slot in the undo steps array.
+        // Note that unlike our other arrays, at this point we do not reserve the zeroth
+        //      index in the undo steps array for a nil value because we wrote it
+        //      before we started doing the nil thing and I don't want to update
+        //      the code right now >:(
         pUndoState->UndoStepsArr[0] = PushNewUndoStep(&pUndoState->UndoStepsArena);
+        WriteUndoStep(pUndoState->UndoStepsArr[0], pTilemap->TileValues);
 
         // PLAYER
         for (int Facing = 0; Facing < 4; ++Facing) {

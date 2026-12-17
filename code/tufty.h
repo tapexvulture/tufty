@@ -17,10 +17,8 @@
 // 
 
 
-#define MAX_TILE_TYPES 200
-#define TILE_TYPES_ARRAY_LEN (MAX_TILE_TYPES + 1)
+#define MAX_TILE_TYPES 20
 #define MAX_FACING_BITMAPS 10
-#define FACING_BITMAPS_ARRAY_LEN (MAX_FACING_BITMAPS + 1)
 #define MAX_UNDO_STEPS 100
 #define MAX_ANIMATION_CELS 10
 #define MAX_ANIMATIONS_PER_FACING 10
@@ -280,16 +278,16 @@ struct arr_meta_bitmap
     Add(char *AddFilepath)
     {
         int Slot = 0;
-        if(NextEmptySlot < Capacity) {
+        if (NextEmptySlot < Capacity) {
             Slot = NextEmptySlot++;
         }
-        if(Slot) {
+        if (Slot) {
             Data[Slot] = {};
             snprintf(Data[Slot].Filepath, strlen(AddFilepath)+1, "%s", AddFilepath);
-            return(Slot);
+            return Slot;
         } 
         else {
-            return(0);
+            return 0;
         }
     }
 
@@ -297,10 +295,10 @@ struct arr_meta_bitmap
     Get(int Idx) const
     {
         if(Idx > 0 && Idx < Capacity) {
-            return(Data + Idx);
+            return (Data + Idx);
         } 
         else {
-            return(Data + 0);
+            return (Data + 0);
         }
     }
 
@@ -313,7 +311,7 @@ struct arr_meta_bitmap
     }
 
     int
-    FindByFilepath(char *SearchFilepath) const
+    FindByFilepath(char *SearchFilepath)
     {
         if(SearchFilepath[0] != 0) {
             for(int Idx = 1; Idx < Capacity; ++Idx) {
@@ -326,11 +324,11 @@ struct arr_meta_bitmap
     }
 
     int
-    CountNonEmptySlots(void) const
+    CountNonEmptySlots(void)
     {
         int Count = 0;
-        for(int Idx = 1; Idx < Capacity; ++Idx) {
-            if(!Data[Idx].IsEmpty()) {
+        for (int Idx = 1; Idx < Capacity; ++Idx) {
+            if (Data[Idx].IsEmpty() == false) {
                 ++Count;
             }
         }
@@ -512,14 +510,14 @@ struct facing_bitmaps
 
 struct animation
 {
-    char Filepath[NULL_STRING_LEN + 1];
-    bitmap Cels[MAX_ANIMATION_CELS + 1];
-    int MsForCels[MAX_ANIMATION_CELS + 1];
+    char Filepath[NULL_STRING_LEN];
+    bitmap Cels[MAX_ANIMATION_CELS];
+    int MsForCels[MAX_ANIMATION_CELS];
 };
 
 struct arr_animation
 {
-    animation Animations[MAX_ANIMATIONS_PER_FACING + 1];
+    animation Animations[MAX_ANIMATIONS_PER_FACING];
     arena *pContainingArena;
 };
 

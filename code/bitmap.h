@@ -213,7 +213,7 @@ LoadTileBitmapsDir(tilemap *pTilemap, arena *pTransArena)
     GetListOfDirContents(&OsFilenames, "tiles", &NumFilesFound);
 
     // If we found no bitmaps or too many, just return
-    if (NumFilesFound > MAX_TILE_TYPES || NumFilesFound == 0)
+    if (NumFilesFound >= MAX_TILE_TYPES || NumFilesFound == 0)
     {
         return;
     }
@@ -253,7 +253,7 @@ LoadPlayerBitmapsDir(player *pPlayer, facing_bitmaps *pFacingBitmaps, arena *pTr
     GetListOfDirContents(&OsFilenames, FacingDirpath, &NumFilesFound);
 
     // If we found no bitmaps or too many, just return
-    if ((NumFilesFound > MAX_FACING_BITMAPS) || (NumFilesFound == 0))
+    if ((NumFilesFound >= MAX_FACING_BITMAPS) || (NumFilesFound == 0))
     {
         return;
     }

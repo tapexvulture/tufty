@@ -15,7 +15,7 @@ static int
 GetNextFreeAnimationSlot(arr_animation *pArrAnimation)
 {
     int Result = 0;
-    for (int Slot = 1; Slot <= MAX_ANIMATIONS_PER_FACING; ++Slot) {
+    for (int Slot = 1; Slot < MAX_ANIMATIONS_PER_FACING; ++Slot) {
         animation *pAnimation = pArrAnimation->Animations + Slot;
         if (IsAnimationSlotEmpty(pAnimation)) {
             Result = Slot;
@@ -45,7 +45,7 @@ LoadAnimation(arr_animation *pAnimationArray, const char *pFilepath)
     if (pAseprite == nullptr) { 
         return NIL; 
     }
-    if (pAseprite->frame_count > MAX_ANIMATION_CELS) { 
+    if (pAseprite->frame_count >= MAX_ANIMATION_CELS) { 
         return NIL; 
     }
     if (pAseprite->mode != ASE_MODE_RGBA) {
@@ -90,7 +90,7 @@ static animation *
 GetAnimation(arr_animation *pAnimationArray, int AnimationIdx)
 {
     if (AnimationIdx < 1 || 
-        AnimationIdx > MAX_ANIMATIONS_PER_FACING) {
+        AnimationIdx >= MAX_ANIMATIONS_PER_FACING) {
             return (pAnimationArray->Animations + 0);  // return the empty animation at idx 0
     }
     else {
@@ -126,7 +126,7 @@ UpdatePlayerAnimationCel(player *pPlayer, f32 dtForFrame)
             pState->MsInCurrCel -= (f32)pCurrAnimation->MsForCels[pState->CurrCelIdx];
 
             int CelsInThisAnimation = 0;
-            for (int NthCel = 1; NthCel <= MAX_ANIMATION_CELS; ++NthCel) {
+            for (int NthCel = 1; NthCel < MAX_ANIMATION_CELS; ++NthCel) {
                 if (IsBitmapPresent(&pCurrAnimation->Cels[NthCel]) == false) {
                     break;
                 }

@@ -73,7 +73,7 @@ SeedRandomSeries(u64 Value)
 }
 
 static f64
-RandomF64InRange(random_series *Series, f64 Min, f64 Max)
+RandomF64InRange(random_series *pSeries, f64 Min, f64 Max)
 {
     // NOTE: We have our own lerp function but since we're just grabbing this
     //      from another project that defined it this way, and it works
@@ -81,24 +81,24 @@ RandomF64InRange(random_series *Series, f64 Min, f64 Max)
     //
     //      AS, 9/4/26
     //
-    f64 t = (f64)RandomU64(Series) / (f64)UINT64_MAX;
+    f64 t = (f64)RandomU64(pSeries) / (f64)UINT64_MAX;
     f64 Result = Min + t*(Max - Min);
 
     return(Result);
 }
 
 static s32
-RandomS32InRange(random_series *Series, int Min, int Max)
+RandomS32InRange(random_series *pSeries, int Min, int Max)
 {
     s32 Result;
-    f64 Double = RandomF64InRange(Series, (f64)Min, (f64)Max);
+    f64 Double = RandomF64InRange(pSeries, (f64)Min, (f64)Max);
     Result = RoundF32ToS32((f32)Double);
     
     return(Result);
 }
 
 static f64
-RandomDegree(random_series *Series, f64 Center, f64 Radius, f64 MaxAllowed)
+RandomDegree(random_series *pSeries, f64 Center, f64 Radius, f64 MaxAllowed)
 {
     f64 Min = Center - Radius;
     if(Min < -MaxAllowed)
@@ -112,6 +112,6 @@ RandomDegree(random_series *Series, f64 Center, f64 Radius, f64 MaxAllowed)
         Max = MaxAllowed;
     }
 
-    f64 Result = RandomF64InRange(Series, Min, Max);
+    f64 Result = RandomF64InRange(pSeries, Min, Max);
     return(Result);
 }

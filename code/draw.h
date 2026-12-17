@@ -577,14 +577,12 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
         }
 
         ++TilesDrawnInThisRow;
-        if (TilesDrawnInThisRow == 3)
-        {
+        if (TilesDrawnInThisRow == 3) {
             TilesDrawnInThisRow = 0;
             X = StartX;
             Y += pTilemap->TileSideInPixels + InnerPadding;
         }
-        else
-        {
+        else {
             X += pTilemap->TileSideInPixels + InnerPadding;
         }
 
@@ -603,17 +601,6 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
         DrawSpecialRect(pWrappedOsFramebuf, OutlineMin, OutlineMax, rgb_color{}, rgb_color{0, 0, 0, 1});
     }
 
-    if (pMenuHovered != nullptr) {
-        v2f OutlineMin = {pMenuHovered->TileMin.X-1, pMenuHovered->TileMin.Y-1};
-        v2f OutlineMax = {pMenuHovered->TileMax.X+1, pMenuHovered->TileMax.Y+1};
-        DrawSpecialRect(pWrappedOsFramebuf, OutlineMin, OutlineMax, rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
-        // If hovering for a half second or more
-        if (pCursorState->HoverTime >= 0.5f) {
-            meta_bitmap *pHoveredBitmap = pTilemap->TileTypes.Get(pMenuHovered->Slot);
-            DrawFilepathTooltip(pWrappedOsFramebuf, pTransArena, gMousePx, pHoveredBitmap);
-        }
-    }
-
     /*********** UPDATE CURSOR STATE **************/
 
     // Hover time
@@ -625,9 +612,9 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
         pCursorState->PrimaryMode = IDLE;
     }
 
-    else if (pCursorState->PrimaryMode == IDLE &&
-             gpMouse->Primary.EndedDown &&
-             gpMouse->Primary.HalfTransitionCount == 1) {
+    else if (pCursorState->PrimaryMode == IDLE 
+             && gpMouse->Primary.EndedDown 
+             && gpMouse->Primary.HalfTransitionCount == 1) {
 
             pCursorState->PrimaryMode = CONSUMED;
             // If the user clicked on a tile in the browser, pMenuHovered will be set
@@ -651,9 +638,9 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
             }
 
             // Else if they clicked in the tilemap
-            else if (MouseInWindow && 
-                     MouseInBrowser == false && 
-                     MouseTileInTilemap) {
+            else if (MouseInWindow 
+                     && MouseInBrowser == false 
+                     && MouseTileInTilemap) {
                         // And they are holding a valid tile
                         meta_bitmap *pHeldTile = pTilemap->TileTypes.Get(pCursorState->HeldSlot);
                         if (pHeldTile->IsPresent()) {
@@ -678,9 +665,9 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
     }
 
     // If they clicked the secondary mouse button
-    if (pCursorState->SecondaryMode==IDLE &&
-        gpMouse->Secondary.EndedDown &&
-        gpMouse->Secondary.HalfTransitionCount == 1) {
+    if (pCursorState->SecondaryMode == IDLE 
+        && gpMouse->Secondary.EndedDown 
+        && gpMouse->Secondary.HalfTransitionCount == 1) {
 
             pCursorState->SecondaryMode = CONSUMED;
             meta_bitmap *pHeldTileType = pTilemap->TileTypes.Get(pCursorState->HeldSlot);
@@ -692,12 +679,12 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
             // Otherwise, check if they are inside the tilemap, and if so, begin painting,
             //      provided they are not already painting with the primary mouse button
             else {
-                if (MouseInWindow && 
-                    MouseInBrowser == false &&
-                    MouseTileInTilemap) {
-                    if (pCursorState->PrimaryMode != PAINTING) {
-                        pCursorState->SecondaryMode = PAINTING;
-                    }
+                if (MouseInWindow 
+                    && MouseInBrowser == false 
+                    && MouseTileInTilemap) {
+                        if (pCursorState->PrimaryMode != PAINTING) {
+                            pCursorState->SecondaryMode = PAINTING;
+                        }
                 }
             }
     }
@@ -706,7 +693,6 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
 
     // Mouse cursor stuff. Do nothing related to the cursor if it's not in the window.
     if (MouseInWindow) {
-
         meta_bitmap *pHeldTile = pTilemap->TileTypes.Get(pCursorState->HeldSlot);
         if (pHeldTile->IsPresent())
         {
@@ -714,9 +700,15 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
         }
 
         if (MouseInBrowser) {
-            if (pCursorState->HoverTime >= 0.5f 
-                && pMenuHovered != nullptr) {
+            if (pMenuHovered != nullptr) {
+                v2f OutlineMin = {pMenuHovered->TileMin.X-1, pMenuHovered->TileMin.Y-1};
+                v2f OutlineMax = {pMenuHovered->TileMax.X+1, pMenuHovered->TileMax.Y+1};
+                DrawSpecialRect(pWrappedOsFramebuf, OutlineMin, OutlineMax, rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
+                // If hovering for a half second or more
+                if (pCursorState->HoverTime >= 0.5f) {
+                    meta_bitmap *pHoveredBitmap = pTilemap->TileTypes.Get(pMenuHovered->Slot);
                     DrawFilepathTooltip(pWrappedOsFramebuf, pTransArena, gMousePx, pHoveredBitmap);
+                }
             }
         }
         else if (MouseTileInTilemap) { 
@@ -729,25 +721,21 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
 
                 if (pCursorState->HoverTime >= 0.5f) {
                     s32 HoveredTileValue = GetTileValue(pThisFrameState->TileValues, MouseTile);
-                    meta_bitmap *pHoveredTileType = pTileMap->TileTypes.Get(HoveredTileValue);
+                    meta_bitmap *pHoveredTileType = pTilemap->TileTypes.Get(HoveredTileValue);
                     if (pHoveredTileType->IsMissing()) {
                         DrawFilepathTooltip(pWrappedOsFramebuf, pTransArena, gMousePx, pHoveredTileType);
                     }
                 }
 
-                // If 
+                // If painting, set the tile value underneath the cursor
                 if (pCursorState->PrimaryMode == PAINTING 
                     && pHeldTile->IsPresent()) {
                         SetTileValue(pThisFrameState->TileValues, MouseTile, pCursorState->HeldSlot);
                 }
-                // If painting, not in browser, and the mouse is inside the tilemap...
-                else if (pCursorState->SecondaryMode == PAINTING && 
-                         MouseInBrowser == false &&
-                         MouseTileInTilemap) {
+                else if (pCursorState->SecondaryMode == PAINTING) {
                         SetTileValue(pThisFrameState->TileValues, MouseTile, 0);
                 }
         }
-
     }
 
     // If the user made a change to the tile map, store the current state 
@@ -781,20 +769,18 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
 
     // This draws all the undo state indices on the screen, marks the head index with an H, and
     //      marks the current index with an arrow
-#if 0
     X = 30.0f;
-    Y = pBackbuf->Height - 30.0f;
+    Y = pWrappedOsFramebuf->Height - 30.0f;
     char Temp[NULL_STRING_LEN];
     for (int Step = 0; Step < MAX_UNDO_STEPS; ++Step) {
         snprintf(Temp, NULL_STRING_LEN, "%s %d %s", Step == pUndoState->HeadIdx ? "H" : "", Step, Step == pUndoState->CurrIdx ? "<-" : "");
-        DEBUGDrawText(pBackbuf, X, Y, Temp, pDebugTextArena, color{1, 1, 1, 1});
+        DrawStbFont(pWrappedOsFramebuf, X, Y, Temp, pTransArena, rgb_color{1, 1, 1, 1});
         Y -= 30.0f;
         if (Y <= 30.0f) {
-            Y = pBackbuf->Height - 30.0f;
+            Y = pWrappedOsFramebuf->Height - 30.0f;
             X += 200.0f;
         }
     }
-#endif
 
     return *pThisFrameState;
 }

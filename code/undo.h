@@ -4,22 +4,33 @@
 static int
 GetCanonUndoIndex(int OriginIdx, int Step)
 {
-    // Passing a step further to the left of zero than
-    //      the additive inverse of max undo steps is an error.
-    // Realistically, we don't expect this function to be called 
-    //      with step values that are not positive 1 or negative 1.
-    assert(Step >= -MAX_UNDO_STEPS);
+    assert(Step == 1 || Step == -1);
 
-    int Result = ((OriginIdx + Step) % MAX_UNDO_STEPS);
+    // This is a ring buffer that allows the undo index to be incremented and decremented. 
+    // An example to follow as we compute this:
+    //      MAX_UNDO_STEPS is 5, so valid slots are 0 through 4 
+    //      OriginIdx is 0 
+    //      Step is -1
+    int Result = ((OriginIdx + Step) % MAX_UNDO_STEPS); // e.g. Using the sample numbers above: 
+                                                        //      Result = ((0 - 1) % 5) = -1 % 5 = -1
 
-    // Mod result takes sign of left operand, so if CurrIdx + step 
-    //      evals to negative, we add max undo steps again to make it positive
-    Result += MAX_UNDO_STEPS;
+    // In C++, the result of the expression (Dividend % Divisor) takes the sign of Dividend, 
+    //      so if (CurrIdx + step) in the line above evals to negative, 
+    //      we add max undo steps again to make it positive.
+    Result += MAX_UNDO_STEPS; // e.g. -1 += 5; Result is now 4
 
-    // And lastly mod one more time to cover large positive step values.
+    // Wrap values that now exceed the ring buffer size
     Result %= MAX_UNDO_STEPS;
 
     return Result;
+
+    // Another example, with a non-negative number
+    //      OriginIdx = 3
+    //      Step = 1
+    //
+    // int Result = ((3 + 1) % 5) = 4
+    // Result += MAX_UNDO_STEPS is 4 += 5; Result is now 9
+    // Result %= MAX_UNDO_STEPS is 9 %= 5; Result is now 4.
 }
 
 static undo_step **
