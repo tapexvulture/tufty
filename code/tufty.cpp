@@ -264,8 +264,6 @@ ComputeVeloUpdate(v2f Acceleration, f32 dtForFrame)
     return Result;
 }
 
-
-
 /************************* @FunctionsEnd **************************/
 
 // Resolution of backbuffer or framebuffer is 1920 x 1080
@@ -300,65 +298,62 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         // Seed random number generator
         pGameState->RandomSeries = SeedRandomSeries(pInput->CpuTimerReading);
 
-        // ARENAS
-        // World
+        // World arena
         arena *pWorldArena = &pGameState->WorldArena;
         InitializeArena(pWorldArena, (u8 *)pMemory->PermanentStorage + sizeof(game_state), pMemory->PermanentStorageSize - sizeof(game_state));
-        InitSubArena(&pGameState->FailBitmapsArena, pWorldArena, Megabytes(1));
 
-        // Tiles
-        //
-        // Meta bitmaps data (e.g., filepath, reload state...)
-        pTilemap->TileTypes.Data = PushArray(pWorldArena, meta_bitmap, MAX_TILE_TYPES);
-        // Bitmaps for tiles
-        InitSubArena(&pTilemap->TileTypes.PixelsArena, pWorldArena, Megabytes(4));
-
-        // Tiles::s32 values for tiles that say e.g. tile is grass, tree, etc
-        // Compute bytes needed to store tile values for all the tiles in the world, rounded up to the nearest kb:
-        int KbForAllTileValuesInWorld = gTilesInWorldNumBytes / Kilobytes(1);
-        ++KbForAllTileValuesInWorld;
-
-        InitSubArena(&pGameState->Tilemap.TileValuesArena, pWorldArena, Kilobytes(KbForAllTileValuesInWorld));
-
-        // Undo state
-        InitSubArena(&pGameState->EditorState.UndoState.UndoStepsArena, pWorldArena, Kilobytes(KbForAllTileValuesInWorld) * MAX_UNDO_STEPS);
-        InitSubArena(&pGameState->EditorState.UndoState.SingleFrameUndoArena, pWorldArena, Kilobytes(KbForAllTileValuesInWorld) * 2);
-
-        // Player animations
-        InitSubArena(&pPlayer->AnimationsArena, pWorldArena, Megabytes(1));
-
-        // Transient memory
+        // Transient arena
         InitializeArena(pTransArena, (u8 *)pMemory->TransientStorage + sizeof(arena), pMemory->TransientStorageSize - sizeof(arena));
 
-        // TILE DATA STRUCTS
-        // Tilemap dimensions
-        pTilemap->TileSideInPixels = gBaseTileSidePx;
-        pTilemap->TileSideInMeters = gBaseTileSideM;
+        // Fail bitmaps arena which right now only contains bagel
+        InitSubArena(&pGameState->FailBitmapsArena, pWorldArena, Megabytes(1));
+        char *BagelFilepath = "bagel1.bmp";
+        pGameState->pBagel = PushStruct(&pGameState->FailBitmapsArena, meta_bitmap);
+        snprintf(pGameState->pBagel->Filepath, sizeof(pGameState->pBagel->Filepath), "%s", BagelFilepath);
+        mem_idx BagelSize = GetFileSize(pGameState->pBagel->Filepath);
+        if (BagelSize) {
+            pGameState->pBagel->Bitmap.Buffer.Size = BagelSize;
+            pGameState->pBagel->Bitmap.Buffer.Data = PushArray(&pGameState->FailBitmapsArena, u8, BagelSize);
+        }
+        ActuallyLoadBitmap(pGameState->pBagel);
 
-        // Tile types, i.e., the tiles that populate the tiles menu in the editor
+        // Tiles: TileTypes
+        s32 MaxTileTypes = 20;
+        pTilemap->TileTypes.Data = PushArray(pWorldArena, meta_bitmap, MaxTileTypes);
+        InitSubArena(&pTilemap->TileTypes.PixelsArena, pWorldArena, Megabytes(4));
         arr_meta_bitmap *pTileTypes = &pTilemap->TileTypes;
-        pTileTypes->Capacity = MAX_TILE_TYPES;
+        pTileTypes->Capacity = MaxTileTypes;
         pTileTypes->NextEmptySlot = 1;
         pTilemap->ReloadState.WaitState = READY_TO_RELOAD;
         LoadTileBitmapsDir(pTilemap, pTransArena);
 
-        // Tile values, i.e., the int array that says what type of tile each tile in the world is
+        // Tiles: TileValues
+        // Compute bytes needed to store tile values for all the tiles in the world, rounded up to the nearest kb:
+        int KbForAllTileValuesInWorld = gTilesInWorldNumBytes / Kilobytes(1);
+        ++KbForAllTileValuesInWorld;
+        InitSubArena(&pTilemap->TileValuesArena, pWorldArena, Kilobytes(KbForAllTileValuesInWorld));
         pTilemap->TileValues = PushArray(&pTilemap->TileValuesArena, s32, gTotalTilesInWorld);
 
+        // @RandomTiles
         // Randomly assign tile values as test; tiles have 1/3 chance of being a tile
+#if 1
         for (int NthTile = 0; NthTile < gTotalTilesInWorld; ++NthTile) {
             if (RandomF64InRange(&pGameState->RandomSeries, 0.0, 1.0) <= 0.33f) {
                 pTilemap->TileValues[NthTile] = 
                     RandomS32InRange(&pGameState->RandomSeries, 1, pTileTypes->CountNonEmptySlots());
             }
         }
+#endif
 
-        // UNDO
-        // Write the initial state of the game into the first slot in the undo steps array.
-        // Note that unlike our other arrays, at this point we do not reserve the zeroth
-        //      index in the undo steps array for a nil value because we wrote it
-        //      before we started doing the nil thing and I don't want to update
-        //      the code right now >:(
+
+        // Undo state
+        InitSubArena(&pGameState->EditorState.UndoState.UndoStepsArena, pWorldArena, Kilobytes(KbForAllTileValuesInWorld) * gMaxUndoSteps);
+        // Need to update this every time we update what is included in an undo step
+        InitSubArena(&pGameState->EditorState.UndoState.SingleFrameUndoArena, pWorldArena, Kilobytes(KbForAllTileValuesInWorld) * 2);
+
+        // Player animations
+        InitSubArena(&pPlayer->AnimationsArena, pWorldArena, Megabytes(1));
+
         pUndoState->UndoStepsArr[0] = PushNewUndoStep(&pUndoState->UndoStepsArena);
         WriteUndoStep(pUndoState->UndoStepsArr[0], pTilemap->TileValues);
 
@@ -377,18 +372,6 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         assert(IsAnimationSlotEmpty(pDefaultAnimation) == false);
         pPlayer->AnimationState.CurrAnimationIdx = 1;
 
-        // BAGEL
-        // TODO(AARON): Fix crash when hot reloading tufty.cpp when bagel is on screen
-        char *BagelFilepath = "bagel1.bmp";
-        pGameState->pBagel = PushStruct(&pGameState->FailBitmapsArena, meta_bitmap);
-        snprintf(pGameState->pBagel->Filepath, sizeof(pGameState->pBagel->Filepath), "%s", BagelFilepath);
-        mem_idx BagelSize = GetFileSize(pGameState->pBagel->Filepath);
-        if (BagelSize) {
-            pGameState->pBagel->Bitmap.Buffer.Size = BagelSize;
-            pGameState->pBagel->Bitmap.Buffer.Data = PushArray(&pGameState->FailBitmapsArena, u8, BagelSize);
-        }
-        ActuallyLoadBitmap(pGameState->pBagel);
-
         // @StartPos
         pPlayer->Pos = GetStartPos(START_SOUTH_EAST);
 
@@ -399,16 +382,15 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         int MaxAdHocStrings = 20;
 
         // MaxAdHocStrings + 1 because 0 slot is always null
-        pDebugStrings->pAdHocStrings = PushArray(pWorldArena, string, MaxAdHocStrings + 1);
-        pDebugStrings->AdHocCapacity = MaxAdHocStrings + 1;
+        pDebugStrings->pAdHocStrings = PushArray(pWorldArena, string, MaxAdHocStrings);
+        pDebugStrings->AdHocCapacity = MaxAdHocStrings;
 
         // Notifications indicating a key was pressed
         int MaxNotifications = 10;
-        pDebugStrings->pNotificationStrings = PushArray(pWorldArena, key_pressed_notification_string, MaxNotifications + 1);
-        pDebugStrings->NotificationCapacity = MaxNotifications + 1; // So that we can still have MaxNotifications but have
-                                                                    //      first slot always be null
-        for (int i = 1; i < MaxNotifications + 1; ++i) {
-            pDebugStrings->pNotificationStrings[i].String.Data = PushArray(pWorldArena, char, NULL_STRING_LEN);
+        pDebugStrings->pNotificationStrings = PushArray(pWorldArena, key_pressed_notification_string, MaxNotifications);
+        pDebugStrings->NotificationCapacity = MaxNotifications; 
+        for (int i = 1; i < MaxNotifications; ++i) {
+            pDebugStrings->pNotificationStrings[i].String.Data = PushArray(pWorldArena, char, gNullStringLen);
         }
 
         pMemory->IsInitialized = true;
@@ -449,7 +431,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     /************************* @Controller **************************/
     game_controller_input *pController = GetController(pInput, 0);
     v2f Acceleration = {};
-    facing NewFacing;
+    facing NewFacing = (facing)pPlayer->IsFacing;
     if (pController->MoveRight.EndedDown) {
         Acceleration.X += 1.0f;
         NewFacing = EAST;
@@ -620,12 +602,21 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
     debug_strings *pDebugStrings = &pGameState->EditorState.DebugStrings;
 
-    // v2i PlayerTileCoords = {(s32)(pPlayer->Pos.X / gBaseTileSideM), (s32)(pPlayer->Pos.Y / gBaseTileSideM)}; 
-    // pDebugStrings->PushAdHoc(pTransArena, "Player Tile X = %d\nPlayer Tile Y = %d", PlayerTileCoords.X, PlayerTileCoords.Y);
+    v2i PlayerTileCoords = {(s32)(pPlayer->Pos.X / gBaseTileSideM), (s32)(pPlayer->Pos.Y / gBaseTileSideM)}; 
+    pDebugStrings->PushAdHoc(pTransArena, "Player Tile X = %d\nPlayer Tile Y = %d", PlayerTileCoords.X, PlayerTileCoords.Y);
+    pDebugStrings->PushAdHoc(pTransArena, "Player Velo X = %.2f\nPlayer Velo Y = %.2f", pPlayer->Velo.X, pPlayer->Velo.Y);
     // v2i CameraTileCoords = {(s32)CameraTileXFloat, (s32)CameraTileYFloat};
     // pDebugStrings->PushAdHoc(pTransArena, "Camera Tile X = %d\nCamera Tile Y = %d", CameraTileCoords.X, CameraTileCoords.Y);
-    // pDebugStrings->PushAdHoc(pTransArena, "Mouse Tile X = %d\nMouse Tile Y = %d", MouseTileCoords.X, MouseTileCoords.Y);
-    // pDebugStrings->PushAdHoc(pTransArena, "TACO REDPANDA BOOK HAPPY YAY");
+    b32 MouseInWindow = IsInRect(gMousePx, v2f{0,0}, v2f{(f32)WrappedOsFramebuf.Width, (f32)WrappedOsFramebuf.Height});
+    v2i MouseTile = GetTileCoordsFromMouseCoords(pRenderParams);
+    b32 MouseInTilemap = TileCoordIsInsideTilemap(MouseTile);
+    if (MouseInWindow && MouseInTilemap) {
+        pDebugStrings->PushAdHoc(pTransArena, "Mouse Tile X = %d\nMouse Tile Y = %d", MouseTile.X, MouseTile.Y);
+    }
+    else {
+        pDebugStrings->PushAdHoc(pTransArena, "Mouse Tile X = --\nMouse Tile Y = --");
+    }
+    pDebugStrings->PushAdHoc(pTransArena, "TACO REDPANDA BOOK HAPPY YAY");
     const camera_state *pCamState = &pGameState->EditorState.CameraState;
     if (gFreeCameraIsActive) {
         pDebugStrings->PushAdHoc(pTransArena, "FreeCam Pos X = %.1f\nFreeCam Pos Y = %.1f", pCamState->Pos.X, pCamState->Pos.Y);

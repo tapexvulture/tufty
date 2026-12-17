@@ -12,7 +12,7 @@ WriteFacingBitmapsDirpathToBuffer(player *pPlayer, facing_bitmaps *pFacingBitmap
     mem_idx FacingIdx = (mem_idx)pFacingBitmaps - (mem_idx)pPlayer->FacingBitmaps;
 
     char *Facings[] = {"east", "north", "west", "south"};
-    snprintf(Buffer, NULL_STRING_LEN, "player/%s", Facings[FacingIdx]);
+    snprintf(Buffer, gNullStringLen, "player/%s", Facings[FacingIdx]);
 }
 
 static void
@@ -129,7 +129,7 @@ MakeOsFilepathsList(arena *pTransArena, buffer OsFilenames, int NumFilesFound, c
          NthOsFilename < NumFilesFound;
          ++NthOsFilename)
     {
-        snprintf(pFoundFilepathsCursor->Filepath, NULL_STRING_LEN, "%s/%s", Dirname, pOsFilenamesCursor);
+        snprintf(pFoundFilepathsCursor->Filepath, gNullStringLen, "%s/%s", Dirname, pOsFilenamesCursor);
         ++pFoundFilepathsCursor;
         mem_idx FoundFilenameLen = strlen(pOsFilenamesCursor);
         ++FoundFilenameLen; // null terminator
@@ -163,7 +163,7 @@ UpdateBitmapList(meta_bitmap *pMetaBitmapsList,
                  ++NthFoundFilepath)
             {
                 found_filepath *pCompareWith = pOsFilepaths + NthFoundFilepath;
-                if (strncmp(It->Filepath, pCompareWith->Filepath, NULL_STRING_LEN) == 0)
+                if (strncmp(It->Filepath, pCompareWith->Filepath, gNullStringLen) == 0)
                 {
                     pCompareWith->LoadedYet = true;
                     break;
@@ -207,14 +207,15 @@ LoadTileBitmapsDir(tilemap *pTilemap, arena *pTransArena)
     pTileTypes->ClearButLeaveFilepaths();
 
     buffer OsFilenames;
-    OsFilenames.Size = MAX_TILE_TYPES * NULL_STRING_LEN;
+    OsFilenames.Size = pTileTypes->Capacity * gNullStringLen;
     OsFilenames.Data = PushArray(pTransArena, u8, OsFilenames.Size);
     int NumFilesFound = 0;
     GetListOfDirContents(&OsFilenames, "tiles", &NumFilesFound);
 
-    // If we found no bitmaps or too many, just return
-    if (NumFilesFound >= MAX_TILE_TYPES || NumFilesFound == 0)
-    {
+    if (NumFilesFound >= pTileTypes->Capacity) {
+        assert(!"Too many tile types");
+    }
+    if (NumFilesFound == 0) {
         return;
     }
 
@@ -229,46 +230,6 @@ LoadTileBitmapsDir(tilemap *pTilemap, arena *pTransArena)
     }
 
     pTilemap->ReloadState.LastWriteTime = GetDirWriteTime("tiles");
-}
-
-
-static void 
-LoadPlayerBitmapsDir(player *pPlayer, facing_bitmaps *pFacingBitmaps, arena *pTransArena)
-{
-    arr_meta_bitmap *pMetaBitmaps = &pFacingBitmaps->MetaBitmaps;
-    ResetArena(&pMetaBitmaps->PixelsArena);
-
-    // Clear bitmap structs in meta bitmaps but leave the filepaths so that bitmaps
-    //      staying in the game retain their array indices and therefore tile
-    //      values referring to those indices don't get messed up
-    pMetaBitmaps->ClearButLeaveFilepaths();
-
-    char FacingDirpath[NULL_STRING_LEN];
-    WriteFacingBitmapsDirpathToBuffer(pPlayer, pFacingBitmaps, FacingDirpath);
-
-    buffer OsFilenames;
-    OsFilenames.Size = MAX_FACING_BITMAPS * NULL_STRING_LEN;
-    OsFilenames.Data = PushArray(pTransArena, u8, OsFilenames.Size);
-    int NumFilesFound = 0;
-    GetListOfDirContents(&OsFilenames, FacingDirpath, &NumFilesFound);
-
-    // If we found no bitmaps or too many, just return
-    if ((NumFilesFound >= MAX_FACING_BITMAPS) || (NumFilesFound == 0))
-    {
-        return;
-    }
-
-    found_filepath *pOsFilepaths = MakeOsFilepathsList(pTransArena, OsFilenames, NumFilesFound, FacingDirpath);
-    pMetaBitmaps->UpdateBitmapList(pOsFilepaths, NumFilesFound);
-
-    for (int Slot = 0; Slot < pMetaBitmaps->Capacity; ++Slot) {
-        meta_bitmap *pIt = pMetaBitmaps->Get(Slot);
-        if (pIt->IsPresent()) {
-            ActuallyLoadBitmap(pIt);
-        }
-    }
-
-    pFacingBitmaps->ReloadState.LastWriteTime = GetDirWriteTime(FacingDirpath);
 }
 
 static void

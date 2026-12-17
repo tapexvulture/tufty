@@ -8,19 +8,19 @@ GetCanonUndoIndex(int OriginIdx, int Step)
 
     // This is a ring buffer that allows the undo index to be incremented and decremented. 
     // An example to follow as we compute this:
-    //      MAX_UNDO_STEPS is 5, so valid slots are 0 through 4 
+    //      gMaxUndoSteps is 5, so valid slots are 0 through 4 
     //      OriginIdx is 0 
     //      Step is -1
-    int Result = ((OriginIdx + Step) % MAX_UNDO_STEPS); // e.g. Using the sample numbers above: 
+    int Result = ((OriginIdx + Step) % gMaxUndoSteps); // e.g. Using the sample numbers above: 
                                                         //      Result = ((0 - 1) % 5) = -1 % 5 = -1
 
     // In C++, the result of the expression (Dividend % Divisor) takes the sign of Dividend, 
     //      so if (CurrIdx + step) in the line above evals to negative, 
     //      we add max undo steps again to make it positive.
-    Result += MAX_UNDO_STEPS; // e.g. -1 += 5; Result is now 4
+    Result += gMaxUndoSteps; // e.g. -1 += 5; Result is now 4
 
     // Wrap values that now exceed the ring buffer size
-    Result %= MAX_UNDO_STEPS;
+    Result %= gMaxUndoSteps;
 
     return Result;
 
@@ -29,8 +29,8 @@ GetCanonUndoIndex(int OriginIdx, int Step)
     //      Step = 1
     //
     // int Result = ((3 + 1) % 5) = 4
-    // Result += MAX_UNDO_STEPS is 4 += 5; Result is now 9
-    // Result %= MAX_UNDO_STEPS is 9 %= 5; Result is now 4.
+    // Result += gMaxUndoSteps is 4 += 5; Result is now 9
+    // Result %= gMaxUndoSteps is 9 %= 5; Result is now 4.
 }
 
 static undo_step **

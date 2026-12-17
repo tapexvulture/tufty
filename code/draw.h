@@ -248,37 +248,6 @@ DEBUGPrintFps(bitmap *pDestBitmap, f32 NewFpsReading, arena *pDebugTextArena)
 #undef FPS_SNAPS
 }
 
-// static void
-// DEBUGPrintRowsCols(bitmap *Backbuf, arena *DebugTextArena, tilemap *Tilemap)
-// {
-//     int OffsetFromGridX = 15;
-//     int OffsetFromGridY = 15;
-//     // 0, 0
-//     DEBUGDrawText(Backbuf, OffsetFromGridX, OffsetFromGridY, "0", DebugTextArena, color{0.9f, 0.2f, 0.5f, 1.0f});
-//
-//     // Cols
-//     for (int Col = 1;
-//          Col < Tilemap->NumCols;
-//          ++Col)
-//     {
-//         int PrintX = Col * Tilemap->TileSideInPixels + OffsetFromGridX; 
-//         char Temp[3];
-//         snprintf(Temp, 3, "%d", Col);
-//         DEBUGDrawText(Backbuf, PrintX, OffsetFromGridY, Temp, DebugTextArena, color{0.9f, 0.2f, 0.5f, 1.0f});
-//     }
-//
-//     // Rows
-//     for (int Row = 1;
-//          Row < Tilemap->NumRows;
-//          ++Row)
-//     {
-//         int PrintY = Row * Tilemap->TileSideInPixels + OffsetFromGridY; 
-//         char Temp[3];
-//         snprintf(Temp, 3, "%d", Row);
-//         DEBUGDrawText(Backbuf, OffsetFromGridX, PrintY, Temp, DebugTextArena, color{0.9f, 0.2f, 0.5f, 1.0f});
-//     }
-// }
-//
 static void
 DrawFilepathTooltip(bitmap *pDestBitmap, arena *pDebugTextArena, 
                     v2f MouseCoords, meta_bitmap *pHoveredBitmap)
@@ -323,202 +292,6 @@ UpdateCursorStateHoverTime(cursor_state *pCursorState, f32 dtForFrame)
 }
 
 
-#if 0
-static void
-DrawPlayerEditor(bitmap *pDestBitmap, game_state *pGameState, arena *pTransArena)
-{
-    // editor_state *pEditorState = &pGameState->EditorState;
-    player *pPlayer = &pGameState->Player;
-    v2f MouseCoords = {(f32)gpMouse->X, (f32)gpMouse->Y};
-    v2f BrowserMin = {(f32)(pDestBitmap->Width * 0.5f), 0};
-    v2f BrowserMax = {(f32)(pDestBitmap->Width), (f32)(pDestBitmap->Height)};
-    b32 BagelActive = false;
-
-    // Get an array of menu_tile structs accommodating the maximum number of player bitmaps the game supports.
-    //      Note that this is different than the length of the actual arr_meta_bitmaps.Data array for
-    //      player bitmaps because that array contains the special nil bitmap at the front
-    menu_bitmap *pMenuBitmaps = PushArray(pTransArena, menu_bitmap, 4 * (MAX_FACING_BITMAPS));
-
-    DrawSpecialRect(pDestBitmap, BrowserMin, BrowserMax, rgb_color{0.5f, 0.5f, 0.5f, 0.85f}, rgb_color{0, 0, 0, 0});
-
-    DrawStbFont(pDestBitmap, BrowserMin.X + 300, 60, "Player Bitmaps Menu", pTransArena, rgb_color{1, 1, 1, 1});
-
-    char *Dirs[] = {"East", "North", "West", "South"};
-    menu_bitmap *pMenuHovered = nullptr;
-    f32 VerticalSpaceBetweenSections = 220;
-    v2f HeaderTextStart = {BrowserMin.X + 30, 120};
-    f32 CenterAroundThisVerticalLine = HeaderTextStart.Y + VerticalSpaceBetweenSections * 0.5f;
-    menu_bitmap *pMenuBitmapsCursor = pMenuBitmaps;
-    for (int NthFace = 0; NthFace < 4; ++NthFace) {
-        arr_meta_bitmap *pMetaBitmaps = &pPlayer->FacingBitmaps[NthFace].MetaBitmaps;
-        char Temp[NULL_STRING_LEN];
-        snprintf(Temp, NULL_STRING_LEN, "Facing %s", Dirs[NthFace]);
-        DrawStbFont(pDestBitmap, HeaderTextStart.X, HeaderTextStart.Y, Temp, pTransArena, rgb_color{0.9, 0.9, 0.9, 1}, 2.4);
-
-        f32 XDrawCoord = HeaderTextStart.X;
-        for (int Slot = 0; Slot < pMetaBitmaps->Capacity; ++Slot) {
-            meta_bitmap *pIt = pMetaBitmaps->Get(Slot);
-
-            if (pIt->IsEmpty()) { continue; }
-
-            pMenuBitmapsCursor->FacingIdx = NthFace;
-            pMenuBitmapsCursor->Slot = Slot;
-            if (pPlayer->FacingBitmaps[NthFace].DrawThis == Slot) {
-                pMenuBitmapsCursor->DrawThis = true;
-            }
-
-            f32 Width, Height;
-            if (pIt->IsMissing()) {
-                BagelActive = true;
-                Width = gpBagel->Bitmap.Width;
-                Height = gpBagel->Bitmap.Height;
-            }
-            else {
-                Width = pIt->Bitmap.Width;
-                Height = pIt->Bitmap.Height;
-            }
-
-            pMenuBitmapsCursor->TileMin = v2f{(f32)XDrawCoord, CenterAroundThisVerticalLine - Height * 0.5f};
-            pMenuBitmapsCursor->TileMax = pMenuBitmapsCursor->TileMin + v2f{Width, Height};
-
-            if (IsInRect(MouseCoords, pMenuBitmapsCursor->TileMin, pMenuBitmapsCursor->TileMax)) {
-                pMenuHovered = pMenuBitmapsCursor;
-            }
-
-            XDrawCoord = pMenuBitmapsCursor->TileMax.X + 30.0f;
-            ++pMenuBitmapsCursor;
-        }
-        HeaderTextStart += v2f{0, VerticalSpaceBetweenSections};
-        CenterAroundThisVerticalLine = HeaderTextStart.Y + VerticalSpaceBetweenSections * 0.5f;
-    }
-
-    int NumMenuBitmaps = pMenuBitmapsCursor - pMenuBitmaps;
-    pMenuBitmapsCursor = pMenuBitmaps;
-    for (int NthBitmap = 0; NthBitmap < NumMenuBitmaps; ++NthBitmap, ++pMenuBitmapsCursor) {
-        meta_bitmap *pToDraw = 
-            GetPlayerMetaBitmapPointer(pPlayer, pMenuBitmapsCursor->FacingIdx, pMenuBitmapsCursor->Slot);
-        bitmap *pBitmap;
-        if (pToDraw->IsMissing()) {
-            pBitmap = &gpBagel->Bitmap;
-        }
-        else {
-            pBitmap = &pToDraw->Bitmap;
-        }
-        ScaleAndBlitBitmap(pDestBitmap, pMenuBitmapsCursor->TileMin, pMenuBitmapsCursor->TileMax, pBitmap);
-        v2f OutlineMin = {pMenuBitmapsCursor->TileMin.X-1, pMenuBitmapsCursor->TileMin.Y-1};
-        v2f OutlineMax = {pMenuBitmapsCursor->TileMax.X+1, pMenuBitmapsCursor->TileMax.Y+1};
-        if (pMenuBitmapsCursor->DrawThis) {
-            DrawSpecialRect(pDestBitmap, OutlineMin, OutlineMax, rgb_color{0, 0, 0, 0}, rgb_color{0, 0.6, 0.5, 0.8});
-        }
-        else {
-            DrawSpecialRect(pDestBitmap, OutlineMin, OutlineMax, rgb_color{0, 0, 0, 0}, rgb_color{0.1, 0.1, 0.1, 0.8});        
-        }
-    }
-
-    cursor_state *pCursorState = &pGameState->EditorState.CursorState;
-    UpdateCursorStateHoveredFrames(pCursorState);
-    // Hilight hovered tile and draw tooltip filepath text
-    if (pMenuHovered != nullptr) {
-        v2f OutlineMin = {pMenuHovered->TileMin.X-1, pMenuHovered->TileMin.Y-1};
-        v2f OutlineMax = {pMenuHovered->TileMax.X+1, pMenuHovered->TileMax.Y+1};
-        DrawSpecialRect(pDestBitmap, OutlineMin, OutlineMax, rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
-        if (pCursorState->HoveredFrames >= 30) {
-            meta_bitmap *pHoveredBitmap = 
-                GetPlayerMetaBitmapPointer(pPlayer, pMenuHovered->FacingIdx, pMenuHovered->Slot);
-            DrawFilepathTooltip(pDestBitmap, pTransArena, MouseCoords, pHoveredBitmap);
-        }
-    }
-
-    /*********** UPDATE CURSOR STATE **************/
-
-
-    // If ended up always go to idle
-    if (gpMouse->Primary.EndedDown == false) {
-        pCursorState->PrimaryMode = IDLE;
-    }
-
-    // If the user clicked, always go to consumed
-    else if (pCursorState->PrimaryMode == IDLE &&
-             gpMouse->Primary.EndedDown &&
-             gpMouse->Primary.HalfTransitionCount == 1) {
-
-            pCursorState->PrimaryMode = CONSUMED;
-
-            // If the user clicked on an actual bmp
-            if (pMenuHovered != nullptr) {
-                if (BagelActive) {
-                    // If the tile they clicked on is valid, replace
-                    //      current held tile with clicked bmp
-                    meta_bitmap *pHoveredBitmap = 
-                        GetPlayerMetaBitmapPointer(pPlayer, pMenuHovered->FacingIdx, pMenuHovered->Slot);
-                    if (pHoveredBitmap->IsPresent()) {
-                        ChangeHeldPlayerMetaBitmap(pPlayer, pCursorState, pMenuHovered->FacingIdx, pMenuHovered->Slot);
-                    }
-                    // If they clicked a bagel, a bmp was missing. If they are
-                    //      holding a valid bmp, replace the clicked
-                    //      bmp with the held one, and set held bmp to nil
-                    if (pHoveredBitmap->IsMissing() && pCursorState->HeldFacingIdx == pMenuHovered->FacingIdx) {
-                        // NOTE(aaron): Dead code(?):
-                        // meta_bitmap *pHeldBitmap =
-                        //     GetPlayerMetaBitmapPointer(pPlayer, pCursorState->HeldFacingIdx, pCursorState->HeldSlot);
-                        arr_meta_bitmap *pHoveredContainingArr = GetPlayerArrMetaBitmapPtr(pPlayer, pMenuHovered->FacingIdx);
-                        assert(pHoveredContainingArr != nullptr);
-                        pHoveredContainingArr->ReplaceSlotAWithSlotB(pMenuHovered->Slot, pCursorState->HeldSlot);
-                        SetHeldBitmapToNil(pCursorState);
-                    }
-                }
-                // Else if no bagel is active, all tiles are present, and clicking one
-                //      changes the player's facing direction in game and the DrawThis
-                //      index to match the clicked bmp
-                else {
-                    pPlayer->FacingBitmaps[pMenuHovered->FacingIdx].DrawThis = pMenuHovered->Slot;
-                    pPlayer->IsFacing = pMenuHovered->FacingIdx;
-                }
-            }
-    }
-
-    if (gpMouse->Secondary.EndedDown == false) {
-        pCursorState->SecondaryMode = IDLE;
-    }
-    // Right clicking while holding a player bmp drops it
-    else if (pCursorState->SecondaryMode == IDLE &&
-             gpMouse->Secondary.EndedDown &&
-             gpMouse->Secondary.HalfTransitionCount == 1) {
-            SetHeldBitmapToNil(pCursorState);
-    }
-
-    // Draw held bmp
-    arr_meta_bitmap *pHeldContainingArr = GetPlayerArrMetaBitmapPtr(pPlayer, pCursorState->HeldFacingIdx);
-    if (pHeldContainingArr != nullptr) {
-        meta_bitmap *pIt = pHeldContainingArr->Get(pCursorState->HeldSlot);
-        if (pIt->IsPresent()) {
-            bitmap *pBitmap = &pIt->Bitmap;
-            DrawHeldTile(pDestBitmap, MouseCoords, pBitmap);
-        }
-    }
-
-    // Draw player to left of browser if player editor is active, selecting
-    //      whichever bmp matches the DrawThis index for the current facing
-    facing_bitmaps *pCurrentFacing = pPlayer->FacingBitmaps + pPlayer->IsFacing;
-    arr_meta_bitmap *pArrForCurrentFacing = GetPlayerArrMetaBitmapPtr(pPlayer, pPlayer->IsFacing);
-    if (pArrForCurrentFacing->CountNonEmptySlots() > 0)
-    {
-        meta_bitmap *pToDraw = pArrForCurrentFacing->Get(pCurrentFacing->DrawThis);
-        if (pToDraw->IsPresent()) {
-            bitmap *pBitmap = &pToDraw->Bitmap;
-
-            f32 PlayerWidth = pBitmap->Width;
-            f32 PlayerHeight = pBitmap->Height;
-
-            v2f PlayerMin = v2f{(f32)pDestBitmap->Width * 0.25f - PlayerWidth * 0.5f, 
-                (f32)pDestBitmap->Height * 0.5f - PlayerHeight * 0.5f};
-            v2f PlayerMax = PlayerMin + v2f{PlayerWidth, PlayerHeight};
-            ScaleAndBlitBitmap(pDestBitmap, PlayerMin, PlayerMax, pBitmap);
-        }
-    }
-}
-#endif
-
 static undo_step
 DrawTileEditor(bitmap *pWrappedOsFramebuf, 
                game_state *pGameState, 
@@ -545,7 +318,7 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
     v2i MouseTile = GetTileCoordsFromMouseCoords(pRenderParams);
     b32 MouseTileInTilemap = TileCoordIsInsideTilemap(MouseTile);
 
-    menu_bitmap *pMenuTiles = PushArray(pTransArena, menu_bitmap, MAX_TILE_TYPES);
+    menu_bitmap *pMenuTiles = PushArray(pTransArena, menu_bitmap, pTileTypes->Capacity);
 
     // Panel
 
@@ -570,7 +343,7 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
 
         pMenuTilesCursor->Slot = Slot;
         pMenuTilesCursor->TileMin = {X, Y};
-        pMenuTilesCursor->TileMax = pMenuTilesCursor->TileMin + v2f{pTilemap->TileSideInPixels, pTilemap->TileSideInPixels};
+        pMenuTilesCursor->TileMax = pMenuTilesCursor->TileMin + v2f{gBaseTileSidePx, gBaseTileSidePx};
 
         if (IsInRect(gMousePx, pMenuTilesCursor->TileMin, pMenuTilesCursor->TileMax)) {
             pMenuHovered = pMenuTilesCursor;
@@ -580,10 +353,10 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
         if (TilesDrawnInThisRow == 3) {
             TilesDrawnInThisRow = 0;
             X = StartX;
-            Y += pTilemap->TileSideInPixels + InnerPadding;
+            Y += gBaseTileSidePx + InnerPadding;
         }
         else {
-            X += pTilemap->TileSideInPixels + InnerPadding;
+            X += gBaseTileSidePx + InnerPadding;
         }
 
         ++pMenuTilesCursor;
@@ -769,11 +542,12 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
 
     // This draws all the undo state indices on the screen, marks the head index with an H, and
     //      marks the current index with an arrow
+#if 0
     X = 30.0f;
     Y = pWrappedOsFramebuf->Height - 30.0f;
-    char Temp[NULL_STRING_LEN];
-    for (int Step = 0; Step < MAX_UNDO_STEPS; ++Step) {
-        snprintf(Temp, NULL_STRING_LEN, "%s %d %s", Step == pUndoState->HeadIdx ? "H" : "", Step, Step == pUndoState->CurrIdx ? "<-" : "");
+    char Temp[gNullStringLen];
+    for (int Step = 0; Step < gMaxUndoSteps; ++Step) {
+        snprintf(Temp, gNullStringLen, "%s %d %s", Step == pUndoState->HeadIdx ? "H" : "", Step, Step == pUndoState->CurrIdx ? "<-" : "");
         DrawStbFont(pWrappedOsFramebuf, X, Y, Temp, pTransArena, rgb_color{1, 1, 1, 1});
         Y -= 30.0f;
         if (Y <= 30.0f) {
@@ -781,7 +555,7 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
             X += 200.0f;
         }
     }
-
+#endif
     return *pThisFrameState;
 }
 

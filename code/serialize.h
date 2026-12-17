@@ -20,8 +20,8 @@ SaveProject(tilemap *pTilemap, player *pPlayer, arena *pTransArena)
     //              - the user cancels, or
     //              - the user closes the dialog box, or
     //              - an error, such as the file name buffer being too small, occurred.
-    char *pSavepath = PushArray(pTransArena, char, NULL_STRING_LEN);
-    int GetFilepathResult = GetFilepathFromDialog(pSavepath, NULL_STRING_LEN, true);
+    char *pSavepath = PushArray(pTransArena, char, gNullStringLen);
+    int GetFilepathResult = GetFilepathFromDialog(pSavepath, gNullStringLen, true);
     if (GetFilepathResult == 0) { 
         return 0;
     }
@@ -33,7 +33,7 @@ SaveProject(tilemap *pTilemap, player *pPlayer, arena *pTransArena)
 
     // Magic number
     char *pMagicNumber = "TUFT";
-    mem_idx MagicNumberSize = strnlen(pMagicNumber, NULL_STRING_LEN);
+    mem_idx MagicNumberSize = strnlen(pMagicNumber, gNullStringLen);
     assert(MagicNumberSize == 4);
     for (int NthLetter = 0; NthLetter < MagicNumberSize; ++NthLetter) {
         pHeader->MagicNumber[NthLetter] = pMagicNumber[NthLetter];
@@ -79,8 +79,8 @@ SaveProject(tilemap *pTilemap, player *pPlayer, arena *pTransArena)
 static mem_idx
 LoadProject(player *pPlayer, tilemap *pTilemap, arena *pTransArena)
 {
-    char *pLoadedFileFilepath = PushArray(pTransArena, char, NULL_STRING_LEN);
-    int GetFilepathResult = GetFilepathFromDialog(pLoadedFileFilepath, NULL_STRING_LEN, false);
+    char *pLoadedFileFilepath = PushArray(pTransArena, char, gNullStringLen);
+    int GetFilepathResult = GetFilepathFromDialog(pLoadedFileFilepath, gNullStringLen, false);
     if (GetFilepathResult == 0) {
         return 0;
     }

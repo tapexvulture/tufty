@@ -14,20 +14,12 @@
 #include "tufty_math.h"
 #include "myrandom.h"
 
-// 
-
-
-#define MAX_TILE_TYPES 20
-#define MAX_FACING_BITMAPS 10
-#define MAX_UNDO_STEPS 100
-#define MAX_ANIMATION_CELS 10
-#define MAX_ANIMATIONS_PER_FACING 10
 #define NIL 0
 #define PI 3.14159265358f
 #define TWO_PI 6.2831853072f
-#define STRING_LEN 255
-#define NULL_STRING_LEN STRING_LEN + 1
 
+// Globals that we use as macros, since C++ won't let us see the
+//      value of a macro in the debugger
 static const f32 gBaseTileSideM = 1.4f;
 static const f32 gBaseTileSidePx = 64.0f;
 static const s32 gTilesInWorldY = 221.0f;
@@ -37,6 +29,11 @@ static const mem_idx gTilesInWorldNumBytes = gTotalTilesInWorld * sizeof(s32);
 static const f32 gMetersInWorldY = gBaseTileSideM * gTilesInWorldY;
 static const f32 gMetersInWorldX = gBaseTileSideM * gTilesInWorldX;
 static const s32 gEasyFontMaxCharacterSizeInBytes = 300;
+static const s32 gMaxUndoSteps = 100;
+static const s32 gMaxAnimationCels = 10;
+static const s32 gMaxAnimationsPerFacing = 10;
+static const s32 gStringLen = 255;
+static const s32 gNullStringLen = gStringLen + 1;
 
 // Platform services
 static debug_platform_get_file_size *GetFileSize;
@@ -212,7 +209,7 @@ WriteFormatStringToBuffer(char *pBuf, int BufSize, const char *pFormat, va_list 
 
 struct meta_bitmap
 {
-    char Filepath[NULL_STRING_LEN];
+    char Filepath[gNullStringLen];
     reload_state ReloadState;
     bitmap Bitmap;
 
@@ -253,13 +250,13 @@ struct meta_bitmap
 
 struct found_filepath
 {
-    char Filepath[NULL_STRING_LEN];
+    char Filepath[gNullStringLen];
     b32 LoadedYet;
 };
 
 b32
 DoFilepathsMatch(char *A, char *B) {
-    if(strncmp(A, B, NULL_STRING_LEN) == 0) {
+    if(strncmp(A, B, gNullStringLen) == 0) {
         return(true);
     }
     else {
@@ -423,8 +420,6 @@ struct tilemap
 {
     reload_state ReloadState;
     arr_meta_bitmap TileTypes;
-    f32 TileSideInMeters;
-    f32 TileSideInPixels;
     arena TileValuesArena;
     s32 *TileValues;
 };
@@ -510,14 +505,14 @@ struct facing_bitmaps
 
 struct animation
 {
-    char Filepath[NULL_STRING_LEN];
-    bitmap Cels[MAX_ANIMATION_CELS];
-    int MsForCels[MAX_ANIMATION_CELS];
+    char Filepath[gNullStringLen];
+    bitmap Cels[gMaxAnimationCels];
+    int MsForCels[gMaxAnimationCels];
 };
 
 struct arr_animation
 {
-    animation Animations[MAX_ANIMATIONS_PER_FACING];
+    animation Animations[gMaxAnimationsPerFacing];
     arena *pContainingArena;
 };
 
@@ -577,7 +572,7 @@ struct undo_state
     arena UndoStepsArena;
     int HeadIdx;
     int CurrIdx;
-    undo_step *UndoStepsArr[MAX_UNDO_STEPS];
+    undo_step *UndoStepsArr[gMaxUndoSteps];
 };
 
 struct string
@@ -624,13 +619,13 @@ struct debug_strings
             Slot = AdHocNextEmptySlot++;
         }
         if (Slot) {
-            // Assumption: Ad hoc strings are allowed to be up to STRING_LEN chars
+            // Assumption: Ad hoc strings are allowed to be up to gStringLen chars
             //      but we need the null terminator for working with stb easy font,
-            //      so we use NULL_STRING_LEN, which is defined to be STRING_LEN + 1.
-            pAdHocStrings[Slot].Data = PushArray(pArena, char, NULL_STRING_LEN);
+            //      so we use gNullStringLen, which is defined to be gStringLen + 1.
+            pAdHocStrings[Slot].Data = PushArray(pArena, char, gNullStringLen);
             va_list Args;
             va_start(Args, pFormat);
-            int BytesWritten = WriteFormatStringToBuffer(pAdHocStrings[Slot].Data, NULL_STRING_LEN, pFormat, Args);
+            int BytesWritten = WriteFormatStringToBuffer(pAdHocStrings[Slot].Data, gNullStringLen, pFormat, Args);
             va_end(Args);
             pAdHocStrings[Slot].Len = BytesWritten - 1;
 
@@ -681,7 +676,7 @@ struct debug_strings
         if (Slot) {
             va_list Args;
             va_start(Args, pFormat);
-            int BytesWritten = WriteFormatStringToBuffer(pNotificationStrings[Slot].String.Data, NULL_STRING_LEN, pFormat, Args);
+            int BytesWritten = WriteFormatStringToBuffer(pNotificationStrings[Slot].String.Data, gNullStringLen, pFormat, Args);
             va_end(Args);
             pNotificationStrings[Slot].String.Len = BytesWritten - 1;
             return Slot;
