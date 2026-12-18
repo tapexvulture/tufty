@@ -162,7 +162,7 @@ typedef DEBUG_READ_CPU_TIMER(debug_read_cpu_timer);
 
 typedef struct game_offscreen_buffer
 {
-    void *Memory;
+    void *pMemory;
     int Width;
     int Height;
     int Pitch;

@@ -1,5 +1,6 @@
 @echo off
 rem Build mode comes from build.sh: "debug" (default) or "release"
+set SDL=C:\ProgramDirIMade\SDL3-3.4.22
 set MODE=%1
 if "%MODE%"=="" set MODE=debug
 set OptFlag=-Od
@@ -41,6 +42,10 @@ del lock.tmp
 if %ERRORLEVEL% NEQ 0 exit /b %ERRORLEVEL%
 echo win32_tufty_handmade.exe: compiled OK
 
+"%CLANGCL%" %CommonCompilerFlags% %OptFlag% /imsvc "%SDL%\include" %CODE%\sdl_tufty.cpp "%SDL%\lib\x64\SDL3.lib" /link /MAP:sdl_tufty.map %CommonLinkerFlags%
+if %ERRORLEVEL% NEQ 0 exit /b %ERRORLEVEL%
+echo sdl_tufty.exe: compiled OK
+if not exist SDL3.dll copy "%SDL%\lib\x64\SDL3.dll" . > NUL
 rem STATIC ANALYSIS (set up Nov 2026)
 rem Skipped unless build.sh passed "analyze", because it adds a lot to build time.
 rem "goto" jumps to the line labeled :done near the bottom of this file, so

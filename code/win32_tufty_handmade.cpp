@@ -1658,7 +1658,7 @@ WinMain(HINSTANCE Instance,
                         }
 
                         game_offscreen_buffer Buffer = {};
-                        Buffer.Memory = gTuftyRenderBuf.Memory;
+                        Buffer.pMemory = gTuftyRenderBuf.Memory;
                         Buffer.Width = gTuftyRenderBuf.Width; 
                         Buffer.Height = gTuftyRenderBuf.Height;
                         Buffer.Pitch = gTuftyRenderBuf.Pitch;

@@ -11,3 +11,9 @@ type_view:
   type: bitmap
   expr: "bitmap(Pixels, Width, Height, fmt=bgra8)"
 }
+target:
+{
+  executable: "build/sdl_tufty.exe"
+  working_directory: "data/"
+  enabled: 1
+}

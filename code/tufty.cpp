@@ -515,7 +515,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     WrappedOsFramebuf.Height = pOsFramebuf->Height;
     WrappedOsFramebuf.Pitch = pOsFramebuf->Pitch;
     WrappedOsFramebuf.BytesPerPixel = BPP;
-    WrappedOsFramebuf.Pixels = (u8 *)pOsFramebuf->Memory;
+    WrappedOsFramebuf.Pixels = (u8 *)pOsFramebuf->pMemory;
 
     render_params RenderParams = GetRenderParams(WrappedOsFramebuf.Width, WrappedOsFramebuf.Height, pPlayer->Pos,
                                                  pGameState->EditorState.CameraState.Pos, pGameState->ZoomLevel);
