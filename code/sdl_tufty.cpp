@@ -10,6 +10,8 @@
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_iostream.h>
 #include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_timer.h>
+#include <SDL3/SDL_loadso.h>
 
 #include "tufty_platform.h"
 
@@ -19,7 +21,7 @@ static const int FramebufWidth = 1920;
 static const int FramebufHeight = 1080;
 static const int FramebufBytesPerPixel = 4;
 
-// Platform services the game calls through game_memory
+// @PlatformServicesBegin
 DEBUG_OUTPUT(DebugOutput)
 {
     char Printbuf[512];
@@ -193,84 +195,169 @@ DEBUG_PLATFORM_GET_LIST_OF_DIR_CONTENTS(DEBUGPlatformGetListOfDirContents)
     *pNumFilesFound = Listing.Count;
 }
 
-static void
-DrawTestPattern(game_offscreen_buffer *pBuf, int XOffset)
+DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(DEBUGPlatformGetFilepathFromDialog)
 {
-    u8 *pRow = (u8 *)pBuf->pMemory;
-    for (int Y = 0; Y < pBuf->Height; ++Y) {
-        u32 *pPixel = (u32 *)pRow;
-        for (int X = 0; X < pBuf->Width; ++X) {
-            u32 Color;
-            b32 InChecker = (X < 200) && (Y < 200);
-            if (InChecker) {
-                b32 IsWhite = ((X + Y) % 2) == 0;
-                Color = IsWhite ? 0xFFFFFFFF : 0xFF000000;
-            }
-            else {
-                u8 Blue = (u8)(X + XOffset);
-                u8 Green = (u8)Y;
-                u32 GreenBits = (u32)Green << 8;
-                Color = GreenBits | Blue;
-            }
-            *pPixel = Color;
-            ++pPixel;
-        }
-        pRow += pBuf->Pitch;
-    }
+    return 0;
+}
+// @PlatformServicesEnd
+
+// @PlatformProfBegin
+static u64
+ReadCpuTimer(void)
+{
+#if defined(__x86_64__) || defined(_M_X64)
+    u64 Result = __builtin_ia32_rdtsc();
+#elif defined(__aarch64__)
+    u64 Result = __builtin_arm_rsr_64("cntvct_el0");
+#else
+#error "ReadCpuTimer: unsupported Cpu"
+#endif
+    return Result;
 }
 
-// temp test to exercise each service once. run with data/ as the
-//      working dir
-static void
-TestPlatformServices(void)
+static u64
+EstimateCpuTimerFreq(void)
 {
-    DebugOutput("DebugOutput works: %d + %d = %d", 2, 2, 4);
+    u64 Result = 0;
+    u64 MsToWait = 100;
+    u64 OsFreq = SDL_GetPerformanceFrequency();
+    u64 OsWaitTime = OsFreq * MsToWait / 1000;
+    
+    u64 CpuStart = ReadCpuTimer();
+    u64 OsStart = SDL_GetPerformanceCounter();
+    u64 OsElapsed = 0;
+    while (OsElapsed < OsWaitTime) {
+        u64 OsNow = SDL_GetPerformanceCounter();
+        OsElapsed = OsNow - OsStart;
+    }
+    u64 CpuEnd = ReadCpuTimer();
+    u64 CpuElapsed = CpuEnd - CpuStart;
 
-    u8 NameStorage[4096];
-    buffer Names = {};
-    Names.Size = sizeof(NameStorage);
-    Names.Data = NameStorage;
-    int NumFiles = 0;
-    DEBUGPlatformGetListOfDirContents(&Names, "tiles", &NumFiles);
-    DebugOutput("tiles/ holds %d .bmp files", NumFiles);
-
-    char *pName = (char *)Names.Data;
-    for (int i = 0; i < NumFiles; ++i) {
-        DebugOutput("  %s", pName);
-        size_t NameLen = SDL_strlen(pName);
-        pName += NameLen + 1;
+    if (OsElapsed) {
+        Result = CpuElapsed * OsFreq / OsElapsed;
     }
 
-    if (NumFiles > 0) {
-        char pPath[256];
-        char *pFirstName = (char *)Names.Data;
-        SDL_snprintf(pPath, sizeof(pPath), "tiles/%s", pFirstName);
-
-        u32 Size = DEBUGPlatformGetFileSize(pPath);
-        debug_read_file_result File = DEBUGPlatformReadEntireFile(pPath);
-        u64 FileTime = DEBUGPlatformGetFileWriteTime(pPath);
-        DebugOutput("%s: size %u, read %u bytes, write time %llu",
-                    pPath, Size, File.ContentsSize, FileTime);
-        DEBUGPlatformFreeFileMemory(File.Contents);
-    }
-
-    u64 DirTime = DEBUGPlatformGetDirWriteTime("tiles");
-    DebugOutput("tiles/ write time %llu", DirTime);
-
-    char pMessage[] = "round trip";
-    u32 MessageSize = sizeof(pMessage);
-    mem_idx Written = DEBUGPlatformWriteEntireFile("sdl_test.tmp", MessageSize, pMessage);
-
-    u32 Written32 = (u32)Written;
-    char pReadBack[64] = {};
-    u32 ReadCount = DEBUGPlatformReadFileInto("sdl_test.tmp", sizeof(pReadBack), pReadBack);
-    DebugOutput("wrote %u bytes, read back %u: \"%s\"", Written32, ReadCount, pReadBack);
-    SDL_RemovePath("sdl_test.tmp");
+    return Result;
 }
+
+// Platform layer's profile anchors are 0-2047
+#define PROFILE_ANCHORS_BASE 0
+#define PROFILE_ANCHORS_LIMIT 2047
+#define PROFILER 1
+#include "prof.h"
+#include "prof_report.h"
+static global_shared_prof_data gSharedProfData = {};
+// @PlatformProfEnd
+
+// @PlatformMemoryBegin
+#if SDL_PLATFORM_WINDOWS
+extern "C" __declspec(dllimport) void * __stdcall
+VirtualAlloc(void *pAddress, size_t Size, unsigned long AllocationType, unsigned long Protect);
+static const unsigned long Win32MemCommit = 0x1000;
+static const unsigned long Win32MemReserve = 0x2000;
+static const unsigned long Win32PageReadWrite = 0x04;
+#else
+#include <sys/mman.h>
+#endif
+
+// For internal builds we put game memory at a fixed address,
+//      so pointers into it are the same on every run.
+// Note both OS calls below ask for memory already zeroed.
+static void *
+SDLAllocateGameMemory(mem_idx Size)
+{
+#if TUFTY_INTERNAL
+    void *pBaseAddress = (void *)Terabytes(2);
+#else
+    void *pBaseAddress = (void *)0;
+#endif
+
+#if SDL_PLATFORM_WINDOWS
+    unsigned long AllocationType = Win32MemReserve | Win32MemCommit;
+    void *pResult = VirtualAlloc(pBaseAddress, Size, AllocationType, Win32PageReadWrite);
+#else
+    void *pResult = mmap(BaseAddress, Size, PROT_READ | PROT_WRITE,
+                         MAP_PRIVATE | MAP_ANON, -1, 0);
+    if (pResult == MAP_FAILED) {
+        Result = 0;
+    }
+#endif
+
+    return pResult;
+}
+// @PlatformMemoryEnd
+
+// @PlatformDllBegin
+struct sdl_game_code
+{
+    SDL_SharedObject *pLibrary;
+    u64 LastWriteTime;
+
+    // Either can be 0 if loading failed so must check before calling
+    game_update_and_render *fpUpdateAndRender;
+    game_get_sound_samples *fpGetSoundSamples;
+};
+
+#if SDL_PLATFORM_WINDOWS
+static const char *pGameCodeName = "tufty.dll";
+static const char *pTempGameCodeName = "tufty_temp.dll";
+#else
+static const char *pGameCodeName = "tufty.dylib";
+static const char *pTempGameCodeName = "tufty_temp.dylib";
+#endif
+
+// Builds a path to a file sitting next to the executable in build/
+static void
+SDLBuildExePath(const char *pFilename, char *pDest, int DestSize)
+{
+    const char *pBasepath = SDL_GetBasePath();
+    assert(pBasepath && "SDL_GetBasePath failed");
+    SDL_snprintf(pDest, DestSize, "%s%s", pBasepath, pFilename);
+}
+
+static sdl_game_code
+SDLLoadGameCode(char *pSourcepath, char *pTemppath)
+{
+    sdl_game_code Result = {};
+
+    Result.LastWriteTime = SDLGetPathWriteTime(pSourcepath);
+
+    // Load a copy so the compiler can overwrite the original while
+    //      the game is running
+    b32 Copied = SDL_CopyFile(pSourcepath, pTemppath);
+    if (!Copied) {
+        SDL_Log("couldn't copy %s: %s:", pSourcepath, SDL_GetError());
+        return Result;
+    }
+
+    Result.pLibrary = SDL_LoadObject(pTemppath);
+    if(!Result.pLibrary) {
+        SDL_Log("couldn't load %s: %s:", pTemppath, SDL_GetError());
+        return Result;
+    }
+
+    SDL_FunctionPointer fpUpdateAndRender = SDL_LoadFunction(Result.pLibrary, "GameUpdateAndRender");
+    SDL_FunctionPointer fpGetSoundSamples = SDL_LoadFunction(Result.pLibrary, "GameGetSoundSamples");
+
+    // Only accept the code if both functions are there.
+    if (fpUpdateAndRender && fpGetSoundSamples) {
+        Result.fpUpdateAndRender = (game_update_and_render *)fpUpdateAndRender;
+        Result.fpGetSoundSamples = (game_get_sound_samples *)fpGetSoundSamples;
+    }
+
+    return Result;
+}
+
+
 
 int
 main(int ArgCount, char **Args)
 {
+    pgSharedProfData = &gSharedProfData;
+    BeginProfile();
+
+    u64 CpuTimerFreq = EstimateCpuTimerFreq();
+
     bool InitOk = SDL_Init(SDL_INIT_VIDEO);
     assert(InitOk && "SDL_Init failed");
 
@@ -321,15 +408,53 @@ main(int ArgCount, char **Args)
     Framebuf.pMemory = SDL_calloc(1, FramebufSize);
     assert(Framebuf.pMemory && "framebuffer allocation failed");
 
-    int PixelWidth = 0;
-    int PixelHeight = 0;
-    SDL_GetWindowSizeInPixels(pWindow, &PixelWidth, &PixelHeight);
-    const char *pRendererName = SDL_GetRendererName(pRenderer);
-    SDL_Log("renderer: %s | pixel density: %.2f", pRendererName, PixelDensity);
-    SDL_Log("window: %dx%d units = %dx%d pixels", WindowWidth, WindowHeight, PixelWidth, PixelHeight);
-    TestPlatformServices();
+    SDL_DisplayID Display = SDL_GetDisplayForWindow(pWindow);
+    const SDL_DisplayMode *pMode = SDL_GetCurrentDisplayMode(Display);
+    f32 RefreshHz = 60.0f;
+    if (pMode && (pMode->refresh_rate > 0.0f)) {
+        RefreshHz = pMode->refresh_rate;
+    }
+    f32 TargetSecondsPerFrame = 1.0f / RefreshHz;
 
-    int XOffset = 0;
+    game_memory GameMemory = {};
+    GameMemory.PermanentStorageSize = Megabytes(64);
+    GameMemory.TransientStorageSize = Gigabytes(1);
+    GameMemory.pgSharedProfData = &gSharedProfData;
+    GameMemory.fpDEBUGPlatformFreeFileMemory = DEBUGPlatformFreeFileMemory;
+    GameMemory.fpDEBUGPlatformReadEntireFile = DEBUGPlatformReadEntireFile;
+    GameMemory.fpDEBUGPlatformWriteEntireFile = DEBUGPlatformWriteEntireFile;
+    GameMemory.fpDEBUGPlatformGetFileSize = DEBUGPlatformGetFileSize;
+    GameMemory.fpDEBUGPlatformReadFileInto = DEBUGPlatformReadFileInto;
+    GameMemory.fpDEBUGPlatformGetFileWriteTime = DEBUGPlatformGetFileWriteTime;
+    GameMemory.fpDEBUGPlatformGetDirWriteTime = DEBUGPlatformGetDirWriteTime;
+    GameMemory.fpDEBUGPlatformGetListOfDirContents = DEBUGPlatformGetListOfDirContents;
+    GameMemory.fpDEBUGPlatformGetFilepathFromDialog = DEBUGPlatformGetFilepathFromDialog;
+    GameMemory.fpDebugOutput = DebugOutput;
+    GameMemory.fpDEBUGReadCpuTimer = ReadCpuTimer;
+
+    mem_idx TotalSize = GameMemory.PermanentStorageSize + GameMemory.TransientStorageSize;
+    void *pGameMemoryBlock = SDLAllocateGameMemory(TotalSize);
+    assert(pGameMemoryBlock && "game memory allocation failed");
+    GameMemory.pPermanentStorage = pGameMemoryBlock;
+    GameMemory.pTransientStorage = (u8 *)pGameMemoryBlock + GameMemory.PermanentStorageSize;
+
+    char SourceGameCodePath[1024];
+    char TempGameCodePath[1024];
+    SDLBuildExePath(pGameCodeName, SourceGameCodePath, sizeof(SourceGameCodePath));
+    SDLBuildExePath(pTempGameCodeName, TempGameCodePath, sizeof(TempGameCodePath));
+    sdl_game_code Game = SDLLoadGameCode(SourceGameCodePath, TempGameCodePath);
+
+    assert(Game.fpUpdateAndRender && "couldn't load the game code");
+
+    SDL_Log("refresh: %.2f Hz | cpu timer: %llu Hz | memory at %p",
+            RefreshHz, CpuTimerFreq, pGameMemoryBlock);
+
+    game_input Inputs[2] = {};
+    game_input *pNewInput = &Inputs[0];
+    game_input *pOldInput = &Inputs[1];
+
+    u64 LastCounter = ReadCpuTimer();
+
     GlobalRunning = true;
     while (GlobalRunning) {
         SDL_Event Event;
@@ -338,14 +463,26 @@ main(int ArgCount, char **Args)
                 GlobalRunning = false;
             }
         }
-        DrawTestPattern(&Framebuf, XOffset);
-        ++XOffset;
+        pNewInput->dtForFrame = TargetSecondsPerFrame;
+        pNewInput->CpuTimerReading = ReadCpuTimer();
+        Game.fpUpdateAndRender(&GameMemory, pNewInput, &Framebuf);
 
         SDL_UpdateTexture(pTexture, NULL, Framebuf.pMemory, Framebuf.Pitch);
         SDL_RenderClear(pRenderer);
         SDL_RenderTexture(pRenderer, pTexture, NULL, NULL);
         SDL_RenderPresent(pRenderer);
+
+        u64 EndCounter = ReadCpuTimer();
+        u64 FrameTicks = EndCounter - LastCounter;
+        pOldInput->Fps = (f32)CpuTimerFreq / (f32)FrameTicks;
+        LastCounter = EndCounter;
+
+        game_input *pTemp = pNewInput;
+        pNewInput = pOldInput;
+        pOldInput = pTemp;
     }
+
+    EndAndPrintProfile();
 
     SDL_free(Framebuf.pMemory);
     SDL_DestroyTexture(pTexture);

@@ -308,24 +308,24 @@ typedef struct game_memory
     b32 IsInitialized;
 
     mem_idx PermanentStorageSize;
-    void *PermanentStorage; // platform must clear to zero at startup
+    void *pPermanentStorage; // platform must clear to zero at startup
 
     mem_idx TransientStorageSize;
-    void *TransientStorage; // platform must clear to zero at startup
+    void *pTransientStorage; // platform must clear to zero at startup
 
     global_shared_prof_data *pgSharedProfData;
 
-    debug_platform_free_file_memory *DEBUGPlatformFreeFileMemory;
-    debug_platform_read_entire_file *DEBUGPlatformReadEntireFile;
-    debug_platform_write_entire_file *DEBUGPlatformWriteEntireFile;
-    debug_platform_get_file_size *DEBUGPlatformGetFileSize;
-    debug_platform_read_file_into *DEBUGPlatformReadFileInto;
-    debug_platform_get_file_write_time *DEBUGPlatformGetFileWriteTime;
-    debug_platform_get_dir_write_time *DEBUGPlatformGetDirWriteTime;
-    debug_platform_get_list_of_dir_contents *DEBUGPlatformGetListOfDirContents;
-    debug_platform_get_file_path_from_dialog *DEBUGPlatformGetFilepathFromDialog;
-    debug_output *DebugOutput;
-    debug_read_cpu_timer *DEBUGReadCpuTimer;
+    debug_platform_free_file_memory *fpDEBUGPlatformFreeFileMemory;
+    debug_platform_read_entire_file *fpDEBUGPlatformReadEntireFile;
+    debug_platform_write_entire_file *fpDEBUGPlatformWriteEntireFile;
+    debug_platform_get_file_size *fpDEBUGPlatformGetFileSize;
+    debug_platform_read_file_into *fpDEBUGPlatformReadFileInto;
+    debug_platform_get_file_write_time *fpDEBUGPlatformGetFileWriteTime;
+    debug_platform_get_dir_write_time *fpDEBUGPlatformGetDirWriteTime;
+    debug_platform_get_list_of_dir_contents *fpDEBUGPlatformGetListOfDirContents;
+    debug_platform_get_file_path_from_dialog *fpDEBUGPlatformGetFilepathFromDialog;
+    debug_output *fpDebugOutput;
+    debug_read_cpu_timer *fpDEBUGReadCpuTimer;
 } game_memory;
 
 #define GAME_UPDATE_AND_RENDER(name) void name(game_memory *pMemory, game_input *pInput, game_offscreen_buffer *pOsFramebuf)

@@ -271,8 +271,8 @@ ComputeVeloUpdate(v2f Acceleration, f32 dtForFrame)
 // #define GAME_UPDATE_AND_RENDER(name) void name(game_memory *Memory, game_input *pInput, game_offscreen_buffer *Buffer)
 extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 {
-    game_state *pGameState = (game_state *)pMemory->PermanentStorage;
-    arena *pTransArena = (arena *)pMemory->TransientStorage;
+    game_state *pGameState = (game_state *)pMemory->pPermanentStorage;
+    arena *pTransArena = (arena *)pMemory->pTransientStorage;
 
     // Convenience pointers
     tilemap *pTilemap = &pGameState->Tilemap;
@@ -280,17 +280,17 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     undo_state *pUndoState = &pGameState->EditorState.UndoState;
 
     pgSharedProfData = pMemory->pgSharedProfData;
-    GetFileSize = pMemory->DEBUGPlatformGetFileSize;
-    FreeFileMemory = pMemory->DEBUGPlatformFreeFileMemory;
-    ReadEntireFile = pMemory->DEBUGPlatformReadEntireFile;
-    WriteEntireFile = pMemory->DEBUGPlatformWriteEntireFile;
-    GetFileWriteTime = pMemory->DEBUGPlatformGetFileWriteTime;
-    GetDirWriteTime = pMemory->DEBUGPlatformGetDirWriteTime;
-    GetListOfDirContents = pMemory->DEBUGPlatformGetListOfDirContents;
-    ReadFileInto = pMemory->DEBUGPlatformReadFileInto;
-    GetFilepathFromDialog = pMemory->DEBUGPlatformGetFilepathFromDialog;
-    DebugOutput = pMemory->DebugOutput;
-    ReadCpuTimer = pMemory->DEBUGReadCpuTimer;
+    GetFileSize = pMemory->fpDEBUGPlatformGetFileSize;
+    FreeFileMemory = pMemory->fpDEBUGPlatformFreeFileMemory;
+    ReadEntireFile = pMemory->fpDEBUGPlatformReadEntireFile;
+    WriteEntireFile = pMemory->fpDEBUGPlatformWriteEntireFile;
+    GetFileWriteTime = pMemory->fpDEBUGPlatformGetFileWriteTime;
+    GetDirWriteTime = pMemory->fpDEBUGPlatformGetDirWriteTime;
+    GetListOfDirContents = pMemory->fpDEBUGPlatformGetListOfDirContents;
+    ReadFileInto = pMemory->fpDEBUGPlatformReadFileInto;
+    GetFilepathFromDialog = pMemory->fpDEBUGPlatformGetFilepathFromDialog;
+    DebugOutput = pMemory->fpDebugOutput;
+    ReadCpuTimer = pMemory->fpDEBUGReadCpuTimer;
 
     /************************* @InitBegin **************************/
     if (!pMemory->IsInitialized)
@@ -300,10 +300,10 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
         // World arena
         arena *pWorldArena = &pGameState->WorldArena;
-        InitializeArena(pWorldArena, (u8 *)pMemory->PermanentStorage + sizeof(game_state), pMemory->PermanentStorageSize - sizeof(game_state));
+        InitializeArena(pWorldArena, (u8 *)pMemory->pPermanentStorage + sizeof(game_state), pMemory->PermanentStorageSize - sizeof(game_state));
 
         // Transient arena
-        InitializeArena(pTransArena, (u8 *)pMemory->TransientStorage + sizeof(arena), pMemory->TransientStorageSize - sizeof(arena));
+        InitializeArena(pTransArena, (u8 *)pMemory->pTransientStorage + sizeof(arena), pMemory->TransientStorageSize - sizeof(arena));
 
         // Fail bitmaps arena which right now only contains bagel
         InitSubArena(&pGameState->FailBitmapsArena, pWorldArena, Megabytes(1));
@@ -630,7 +630,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 extern "C" GAME_GET_SOUND_SAMPLES(GameGetSoundSamples)
 {
     pgSharedProfData = pMemory->pgSharedProfData;
-    ReadCpuTimer = pMemory->DEBUGReadCpuTimer;
+    ReadCpuTimer = pMemory->fpDEBUGReadCpuTimer;
     GameOutputSound(pSoundBuffer, 400);
 }
 ProfilerEndOfCompilationUnit;

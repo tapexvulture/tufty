@@ -1403,17 +1403,17 @@ WinMain(HINSTANCE Instance,
             GameMemory.PermanentStorageSize = Megabytes(64);
             GameMemory.TransientStorageSize = Gigabytes(1);
             GameMemory.pgSharedProfData = &gSharedProfData;
-            GameMemory.DEBUGPlatformFreeFileMemory = DEBUGPlatformFreeFileMemory;
-            GameMemory.DEBUGPlatformReadEntireFile = DEBUGPlatformReadEntireFile;
-            GameMemory.DEBUGPlatformWriteEntireFile = DEBUGPlatformWriteEntireFile;
-            GameMemory.DEBUGPlatformGetFileSize = DEBUGPlatformGetFileSize;
-            GameMemory.DEBUGPlatformReadFileInto = DEBUGPlatformReadFileInto;
-            GameMemory.DEBUGPlatformGetFileWriteTime = DEBUGPlatformGetFileWriteTime;
-            GameMemory.DEBUGPlatformGetDirWriteTime = DEBUGPlatformGetDirWriteTime;
-            GameMemory.DEBUGPlatformGetListOfDirContents = DEBUGPlatformGetListOfDirContents;
-            GameMemory.DEBUGPlatformGetFilepathFromDialog = DEBUGPlatformGetFilepathFromDialog;
-            GameMemory.DebugOutput = DebugOutput;
-            GameMemory.DEBUGReadCpuTimer = ReadCpuTimer;
+            GameMemory.fpDEBUGPlatformFreeFileMemory = DEBUGPlatformFreeFileMemory;
+            GameMemory.fpDEBUGPlatformReadEntireFile = DEBUGPlatformReadEntireFile;
+            GameMemory.fpDEBUGPlatformWriteEntireFile = DEBUGPlatformWriteEntireFile;
+            GameMemory.fpDEBUGPlatformGetFileSize = DEBUGPlatformGetFileSize;
+            GameMemory.fpDEBUGPlatformReadFileInto = DEBUGPlatformReadFileInto;
+            GameMemory.fpDEBUGPlatformGetFileWriteTime = DEBUGPlatformGetFileWriteTime;
+            GameMemory.fpDEBUGPlatformGetDirWriteTime = DEBUGPlatformGetDirWriteTime;
+            GameMemory.fpDEBUGPlatformGetListOfDirContents = DEBUGPlatformGetListOfDirContents;
+            GameMemory.fpDEBUGPlatformGetFilepathFromDialog = DEBUGPlatformGetFilepathFromDialog;
+            GameMemory.fpDebugOutput = DebugOutput;
+            GameMemory.fpDEBUGReadCpuTimer = ReadCpuTimer;
 
             // TODO(casey): Handle various memory footprints (USING SYSTEM METRICS)
             // TODO(casey): Use MEM_LARGE_PAGES and call adjust token
@@ -1422,8 +1422,8 @@ WinMain(HINSTANCE Instance,
             Win32State.GameMemoryBlock = VirtualAlloc(BaseAddress, (size_t)Win32State.TotalSize,
                                                       MEM_RESERVE|MEM_COMMIT,
                                                       PAGE_READWRITE);
-            GameMemory.PermanentStorage = Win32State.GameMemoryBlock;
-            GameMemory.TransientStorage = ((u8 *)GameMemory.PermanentStorage +
+            GameMemory.pPermanentStorage = Win32State.GameMemoryBlock;
+            GameMemory.pTransientStorage = ((u8 *)GameMemory.pPermanentStorage +
                                            GameMemory.PermanentStorageSize);
 
             for(int ReplayIndex = 0;
@@ -1460,7 +1460,7 @@ WinMain(HINSTANCE Instance,
                 }
             }
 
-            if(Samples && GameMemory.PermanentStorage && GameMemory.TransientStorage)
+            if(Samples && GameMemory.pPermanentStorage && GameMemory.pTransientStorage)
             {
                 game_input Input[2] = {};
                 game_input *NewInput = &Input[0];
