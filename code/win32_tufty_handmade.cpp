@@ -61,8 +61,8 @@ DEBUG_OUTPUT(DebugOutput)
     int PrintBufferSize = sizeof(PrintBuffer);
 
     va_list Args;
-    va_start(Args, Format);
-    int BytesWritten = vsnprintf(PrintBuffer, PrintBufferSize, Format, Args);
+    va_start(Args, pFormat);
+    int BytesWritten = vsnprintf(PrintBuffer, PrintBufferSize, pFormat, Args);
     va_end(Args);
 
     if(PrintBufferSize < BytesWritten)
@@ -237,7 +237,7 @@ DEBUG_PLATFORM_GET_FILE_SIZE(DEBUGPlatformGetFileSize)
 {
     mem_idx Result = 0;
     struct __stat64 Stat;
-    if(_stat64(Filepath, &Stat) == -1)
+    if(_stat64(pFilepath, &Stat) == -1)
     {
         return(Result);
     }
@@ -248,9 +248,9 @@ DEBUG_PLATFORM_GET_FILE_SIZE(DEBUGPlatformGetFileSize)
 
 DEBUG_PLATFORM_FREE_FILE_MEMORY(DEBUGPlatformFreeFileMemory)
 {
-    if(Memory)
+    if(pMemory)
     {
-        VirtualFree(Memory, 0, MEM_RELEASE);
+        VirtualFree(pMemory, 0, MEM_RELEASE);
     }
 }
 
@@ -258,7 +258,7 @@ DEBUG_PLATFORM_READ_ENTIRE_FILE(DEBUGPlatformReadEntireFile)
 {
     debug_read_file_result Result = {};
     
-    HANDLE FileHandle = CreateFileA(Filename, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+    HANDLE FileHandle = CreateFileA(pFilename, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
     if(FileHandle != INVALID_HANDLE_VALUE)
     {
         LARGE_INTEGER FileSize;
@@ -305,18 +305,18 @@ DEBUG_PLATFORM_READ_ENTIRE_FILE(DEBUGPlatformReadEntireFile)
     return(Result);
 }
 
-/* #define DEBUG_PLATFORM_WRITE_ENTIRE_FILE(name) mem_idx name(char *Filepath, mem_idx BufferSize, void *WriteHere) */
+/* #define DEBUG_PLATFORM_WRITE_ENTIRE_FILE(name) mem_idx name(char *pFilepath, mem_idx BufferSize, void *pWriteHere) */
 DEBUG_PLATFORM_WRITE_ENTIRE_FILE(DEBUGPlatformWriteEntireFile)
 {
     mem_idx BytesWritten = 0;
     
-    HANDLE FileHandle = CreateFileA(Filepath, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
+    HANDLE FileHandle = CreateFileA(pFilepath, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
     if(FileHandle == INVALID_HANDLE_VALUE)
     {
         return(BytesWritten);
     }
     DWORD DWordBytesWritten = 0;
-    WriteFile(FileHandle, WriteHere, BufferSize, &DWordBytesWritten, 0);
+    WriteFile(FileHandle, pWriteHere, BufferSize, &DWordBytesWritten, 0);
     BytesWritten = DWordBytesWritten;
     CloseHandle(FileHandle);
     return(BytesWritten);
@@ -326,7 +326,7 @@ DEBUG_PLATFORM_WRITE_ENTIRE_FILE(DEBUGPlatformWriteEntireFile)
 DEBUG_PLATFORM_GET_FILE_WRITE_TIME(DEBUGPlatformGetFileWriteTime)
 {
     u64 Result = 0;
-    HANDLE Handle = CreateFileA(Filename,
+    HANDLE Handle = CreateFileA(pFilename,
                                 GENERIC_READ,
                                 FILE_SHARE_READ|FILE_SHARE_WRITE,
                                 0,
@@ -355,7 +355,7 @@ DEBUG_PLATFORM_GET_FILE_WRITE_TIME(DEBUGPlatformGetFileWriteTime)
 DEBUG_PLATFORM_READ_FILE_INTO(DEBUGPlatformReadFileInto)
 {
     u32 Result = 0;
-    HANDLE FileHandle = CreateFileA(Filepath, // lpFileName
+    HANDLE FileHandle = CreateFileA(pFilepath, // lpFileName
                                     GENERIC_READ, // dwDesiredAccess
                                     FILE_SHARE_READ, // dwShareMode
                                     0, // lpSecurityAttributes, optional
@@ -376,7 +376,7 @@ DEBUG_PLATFORM_READ_FILE_INTO(DEBUGPlatformReadFileInto)
             if(FileSize32 <= DestSize)
             {
                 DWORD BytesRead;
-                if(ReadFile(FileHandle, Dest, FileSize32, &BytesRead, 0) &&
+                if(ReadFile(FileHandle, pDest, FileSize32, &BytesRead, 0) &&
                    (FileSize32 == BytesRead))
                 {
                     Result = FileSize32;
@@ -393,7 +393,7 @@ DEBUG_PLATFORM_READ_FILE_INTO(DEBUGPlatformReadFileInto)
 DEBUG_PLATFORM_GET_DIR_WRITE_TIME(DEBUGPlatformGetDirWriteTime)
 {
     u64 Result = 0;
-    HANDLE DirHandle = CreateFileA(Dirname,
+    HANDLE DirHandle = CreateFileA(pDirname,
                                    FILE_READ_ATTRIBUTES,
                                    FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
                                    0,
@@ -431,51 +431,51 @@ DEBUG_PLATFORM_GET_LIST_OF_DIR_CONTENTS(DEBUGPlatformGetListOfDirContents)
                ExtensionLength, Extension,
                MAX_PATH, SearchTermSuffix);
 
-    if(StringLength(DirName) + StringLength(SearchTermSuffix) > MAX_PATH)
+    if(StringLength(pDirName) + StringLength(SearchTermSuffix) > MAX_PATH)
     {
-        *NumFilesFound = 0;
+        *pNumFilesFound = 0;
         return;
     }
 
-    CatStrings(StringLength(DirName), DirName, 
+    CatStrings(StringLength(pDirName), pDirName, 
                StringLength(SearchTermSuffix), SearchTermSuffix, 
                MAX_PATH, SearchTerm);
 
     HANDLE SearchHandle = FindFirstFileA((LPCSTR)SearchTerm, &FindData);
     if(SearchHandle == INVALID_HANDLE_VALUE)
     {
-        *NumFilesFound = 0;
+        *pNumFilesFound = 0;
         return;
     }
 
-    u8 *GameCursor = GamePackedFilenames->Data;
+    u8 *pGameCursor = pGamePackedFilenames->Data;
     b32 KeepSearching = true;
     while(KeepSearching)
     {
-        char *Win32Cursor = (char *)FindData.cFileName;
+        char *pWin32Cursor = (char *)FindData.cFileName;
 
-        int NameLength = StringLength(Win32Cursor);
+        int NameLength = StringLength(pWin32Cursor);
 
         b32 IsBmp = ( (NameLength > ExtensionLength) &&
-                      (_stricmp(Win32Cursor + NameLength - ExtensionLength, Extension) == 0) );
+                      (_stricmp(pWin32Cursor + NameLength - ExtensionLength, Extension) == 0) );
         if(IsBmp)
         {
-            while(*Win32Cursor)
+            while(*pWin32Cursor)
             {
-                if(GameCursor+1 < GamePackedFilenames->Data + GamePackedFilenames->Size)
+                if(pGameCursor+1 < pGamePackedFilenames->Data + pGamePackedFilenames->Size)
                 {
-                    *GameCursor++ = *Win32Cursor++;
+                    *pGameCursor++ = *pWin32Cursor++;
                 }
                 else
                 {
                     // This means we were about to overrun GamePackedFilenamesArray
-                    *NumFilesFound = 0;
+                    *pNumFilesFound = 0;
                     FindClose(SearchHandle);
                     return;
                 }
             }
-            *GameCursor++ = '\0';
-            *NumFilesFound += 1;
+            *pGameCursor++ = '\0';
+            *pNumFilesFound += 1;
             KeepSearching = FindNextFileA(SearchHandle, &FindData);
         }
     }
@@ -504,7 +504,7 @@ DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(DEBUGPlatformGetFilepathFromDialog)
     OPENFILENAMEA Filename = {};
     Filename.lStructSize = sizeof(OPENFILENAMEA);
     Filename.hwndOwner = GlobalWindow;
-    Filename.lpstrFile = Dest;
+    Filename.lpstrFile = pDest;
     Filename.nMaxFile = DestSize;
     Filename.lpstrFilter = "Tufty project (.tufty)\0*.tufty\0All files\0*.*\0\0";
     Filename.lpstrDefExt = ".tufty";

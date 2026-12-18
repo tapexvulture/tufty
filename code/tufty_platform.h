@@ -121,36 +121,36 @@ typedef struct debug_read_file_result
 } debug_read_file_result;
 
 
-#define DEBUG_PLATFORM_GET_FILE_SIZE(name) u32 name(char *Filepath)
+#define DEBUG_PLATFORM_GET_FILE_SIZE(name) u32 name(char *pFilepath)
 typedef DEBUG_PLATFORM_GET_FILE_SIZE(debug_platform_get_file_size);
 
-#define DEBUG_PLATFORM_FREE_FILE_MEMORY(name) void name(void *Memory)
+#define DEBUG_PLATFORM_FREE_FILE_MEMORY(name) void name(void *pMemory)
 typedef DEBUG_PLATFORM_FREE_FILE_MEMORY(debug_platform_free_file_memory);
 
-#define DEBUG_PLATFORM_READ_ENTIRE_FILE(name) debug_read_file_result name(char *Filename)
+#define DEBUG_PLATFORM_READ_ENTIRE_FILE(name) debug_read_file_result name(char *pFilename)
 typedef DEBUG_PLATFORM_READ_ENTIRE_FILE(debug_platform_read_entire_file);
 
-#define DEBUG_PLATFORM_WRITE_ENTIRE_FILE(name) mem_idx name(char *Filepath, mem_idx BufferSize, void *WriteHere)
+#define DEBUG_PLATFORM_WRITE_ENTIRE_FILE(name) mem_idx name(char *pFilepath, mem_idx BufferSize, void *pWriteHere)
 typedef DEBUG_PLATFORM_WRITE_ENTIRE_FILE(debug_platform_write_entire_file);
 
-#define DEBUG_PLATFORM_GET_FILE_WRITE_TIME(name) u64 name(char *Filename)
+#define DEBUG_PLATFORM_GET_FILE_WRITE_TIME(name) u64 name(char *pFilename)
 typedef DEBUG_PLATFORM_GET_FILE_WRITE_TIME(debug_platform_get_file_write_time);
 
-#define DEBUG_PLATFORM_GET_DIR_WRITE_TIME(name) u64 name(char *Dirname)
+#define DEBUG_PLATFORM_GET_DIR_WRITE_TIME(name) u64 name(char *pDirname)
 typedef DEBUG_PLATFORM_GET_DIR_WRITE_TIME(debug_platform_get_dir_write_time);
 
-#define DEBUG_PLATFORM_GET_LIST_OF_DIR_CONTENTS(name) void name(buffer *GamePackedFilenames, char *DirName, int *NumFilesFound)
+#define DEBUG_PLATFORM_GET_LIST_OF_DIR_CONTENTS(name) void name(buffer *pGamePackedFilenames, char *pDirName, int *pNumFilesFound)
 typedef DEBUG_PLATFORM_GET_LIST_OF_DIR_CONTENTS(debug_platform_get_list_of_dir_contents);
 
 // this returns either the number of bytes read, or 0 if the file was missing, too big, or locked
-#define DEBUG_PLATFORM_READ_FILE_INTO(name) u32 name(char *Filepath, u32 DestSize, void *Dest)
+#define DEBUG_PLATFORM_READ_FILE_INTO(name) u32 name(char *pFilepath, u32 DestSize, void *pDest)
 typedef DEBUG_PLATFORM_READ_FILE_INTO(debug_platform_read_file_into);
 
 // IsSave is true if the user is saving; if they are loading, set it to false. Return value is bool for success/fail
-#define DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(name) int name(char *Dest, mem_idx DestSize, b32 IsSave)
+#define DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(name) int name(char *pDest, mem_idx DestSize, b32 IsSave)
 typedef DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(debug_platform_get_file_path_from_dialog);
 
-#define DEBUG_OUTPUT(name) void name(const char *Format, ...)
+#define DEBUG_OUTPUT(name) void name(const char *pFormat, ...)
 typedef DEBUG_OUTPUT(debug_output);
 
 #define DEBUG_READ_CPU_TIMER(name) u64 name(void)

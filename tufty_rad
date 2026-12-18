@@ -4,7 +4,7 @@ target:
 {
   executable: "build/win32_tufty_handmade.exe"
   working_directory: data
-  enabled: 1
+  enabled: 0
 }
 type_view:
 {
