@@ -54,7 +54,7 @@ static void
 ActuallyLoadBitmap(meta_bitmap *pIt)
 {
     assert(pIt->IsPresent());
-    ReadFileInto(pIt->FilePath, (u32)pIt->Bitmap.Buffer.Size, pIt->Bitmap.Buffer.Data);
+    fpReadFileInto(pIt->FilePath, (u32)pIt->Bitmap.Buffer.Size, pIt->Bitmap.Buffer.Data);
     bitmap *pBmp = &pIt->Bitmap;
     ParseBitmapHeader_(pBmp);
     for (int Y = 0; Y < (int)((f32)pBmp->Height * 0.5f); ++Y) {
@@ -64,7 +64,7 @@ ActuallyLoadBitmap(meta_bitmap *pIt)
             XorSwapU32(Higher, Lower);
         }
     }
-    pIt->ReloadState.LastWriteTime = GetFileWriteTime(pIt->FilePath);
+    pIt->ReloadState.LastWriteTime = fpGetFileWriteTime(pIt->FilePath);
 }
 
 static reload_state
@@ -101,10 +101,10 @@ ReloadBitmapIfChanged(arr_meta_bitmap *pMetaBitmaps, int Slot)
 {
     meta_bitmap *pIt = pMetaBitmaps->Get(Slot);
     if (!pMetaBitmaps->IsNilBitmap(pIt) && pIt->IsPresent()) {
-        u64 OsWriteTime = GetFileWriteTime(pIt->FilePath);
+        u64 OsWriteTime = fpGetFileWriteTime(pIt->FilePath);
         pIt->ReloadState = GetUpdatedReloadState(OsWriteTime, pIt->ReloadState);
         if (pIt->ReloadState.WaitState == READY_TO_RELOAD) {
-            mem_idx NewBitmapSize = GetFileSize(pIt->FilePath);
+            mem_idx NewBitmapSize = fpGetFileSize(pIt->FilePath);
             bitmap *pItsBitmap = &pIt->Bitmap;
             if (NewBitmapSize != pItsBitmap->Buffer.Size) {
                 pItsBitmap->Buffer.Data = PushArray(&pMetaBitmaps->PixelsArena, u8, NewBitmapSize);
@@ -210,7 +210,7 @@ LoadTileBitmapsDir(tilemap *pTilemap, arena *pTransArena)
     OsFileNames.Size = pTileTypes->Capacity * gNullStringLen;
     OsFileNames.Data = PushArray(pTransArena, u8, OsFileNames.Size);
     int NumFilesFound = 0;
-    GetListOfDirContents(&OsFileNames, "tiles", &NumFilesFound);
+    fpGetListOfDirContents(&OsFileNames, "tiles", &NumFilesFound);
 
     if (NumFilesFound >= pTileTypes->Capacity) {
         assert(!"Too many tile types");
@@ -229,7 +229,7 @@ LoadTileBitmapsDir(tilemap *pTilemap, arena *pTransArena)
         }
     }
 
-    pTilemap->ReloadState.LastWriteTime = GetDirWriteTime("tiles");
+    pTilemap->ReloadState.LastWriteTime = fpGetDirWriteTime("tiles");
 }
 
 static void

@@ -21,12 +21,12 @@ struct profile_block
         Label = Label_;
         pgSharedProfData->gProfilerParent = AnchorIdx;
         OldTscElapsedInclusive = pgSharedProfData->gProfileAnchors[AnchorIdx].TscElapsedInclusive;
-        StartTsc = ReadCpuTimer();
+        StartTsc = fpReadCpuTimer();
     }
 
     ~profile_block(void)
     {
-        u64 Elapsed = ReadCpuTimer() - StartTsc;
+        u64 Elapsed = fpReadCpuTimer() - StartTsc;
         pgSharedProfData->gProfilerParent = ParentIdx;
 
         profile_anchor *pParent = pgSharedProfData->gProfileAnchors + ParentIdx;

@@ -158,6 +158,23 @@ typedef DEBUG_READ_CPU_TIMER(debug_read_cpu_timer);
 
 #endif
 
+#define PLATFORM_SHOW_MESSAGE_BOX(name) void name(const char *pTitle, const char *pMessage)
+typedef PLATFORM_SHOW_MESSAGE_BOX(platform_show_message_box);
+
+#define PLATFORM_ASSERT_FAILED(name) void name(const char *pExpression, const char *pFile, int Line)
+typedef PLATFORM_ASSERT_FAILED(platform_assert_failed);
+
+// For actual bugs, when the code is wrong: Stops the program with a message box,
+//      including in the artist's builds. It has to be a macro so it can capture
+//      the expression's text, the file, and the line. Each side (game, platform)
+//      provides its own fpAssertFailed.
+#define Assert(Expression) \
+    do { \
+        if (!(Expression)) { \
+            fpAssertFailed(#Expression, __FILE__, __LINE__); \
+        } \
+    } while (0)
+
 // *** SERVICES THE GAME PROVIDES TO THE PLATFORM ***
 
 typedef struct game_offscreen_buffer
@@ -326,6 +343,10 @@ typedef struct game_memory
     debug_platform_get_file_path_from_dialog *fpDEBUGPlatformGetFilePathFromDialog;
     debug_output *fpDebugOutput;
     debug_read_cpu_timer *fpDEBUGReadCpuTimer;
+
+    // not prefaced with "debug" because these ship in non-debug builds
+    platform_show_message_box *fpPlatformShowMessageBox;
+    platform_assert_failed *fpPlatformAssertFailed;
 } game_memory;
 
 #define GAME_UPDATE_AND_RENDER(name) void name(game_memory *pMemory, game_input *pInput, game_offscreen_buffer *pOsFramebuf)

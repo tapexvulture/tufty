@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stdarg.h>
+#include <stdlib.h>
 
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_video.h>
@@ -13,11 +14,16 @@
 #include <SDL3/SDL_timer.h>
 #include <SDL3/SDL_loadso.h>
 #include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_messagebox.h>
 
 #include "tufty_platform.h"
 
+static PLATFORM_ASSERT_FAILED(SDLAssertFailed);
+static platform_assert_failed *fpAssertFailed = SDLAssertFailed;
+
 static b32 GlobalRunning;
 static b32 GlobalPause;
+static SDL_Window *pgWindow;
 
 static const int FramebufWidth = 1920;
 static const int FramebufHeight = 1080;
@@ -202,6 +208,56 @@ DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(DEBUGPlatformGetFilePathFromDialog)
 {
     return 0;
 }
+
+PLATFORM_SHOW_MESSAGE_BOX(SDLShowMessageBox)
+{
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, pTitle, pMessage, pgWindow);
+}
+
+#if SDL_PLATFORM_WINDOWS
+    extern "C" __declspec(dllimport) int __stdcall IsDebuggerPresent(void);
+#elif SDL_PLATFORM_MACOS
+    #include <sys/sysctl.h>
+    #include <unistd.h>
+#endif
+
+static b32
+SDLDebuggerIsAttached(void)
+{
+#if SDL_PLATFORM_WINDOWS
+    b32 Result = IsDebuggerPresent();
+#elif SDL_PLATFORM_MACOS
+    // Ask the kernel about our own process: it sets the P_TRACED flag
+    //      while a debugger is attached
+    int Query[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()};
+    struct kinfo_proc Info = {};
+    size_t InfoSize = sizeof(Info);
+    sysctl(Query, 4, &Info, &InfoSize, 0, 0);
+    b32 Result = (Info.kp_proc.p_flag & P_TRACED) != 0;
+#else
+    b32 Result = false;
+#endif
+    return Result;
+}
+
+PLATFORM_ASSERT_FAILED(SDLAssertFailed)
+{
+    char Message[1024];
+    SDL_snprintf(Message, sizeof(Message),
+                 "Assertion failed:\n\n%s\n\n%s, line %d",
+                 pExpression, pFile, Line);
+
+    DebugOutput("%s", Message);
+    SDLShowMessageBox("Tufty: assertion failed", Message);
+
+    b32 DebuggerAttached = SDLDebuggerIsAttached();
+    if (DebuggerAttached) {
+        __builtin_debugtrap();
+        return;
+    }
+
+    exit(1);
+}
 // @PlatformServicesEnd
 
 // @PlatformProfBegin
@@ -319,7 +375,7 @@ static void
 SDLBuildExePath(const char *pFileName, char *pDest, int DestSize)
 {
     const char *pBasePath = SDL_GetBasePath();
-    assert(pBasePath && "SDL_GetBasePath failed");
+    Assert(pBasePath && "SDL_GetBasePath failed");
     SDL_snprintf(pDest, DestSize, "%s%s", pBasePath, pFileName);
 }
 
@@ -545,12 +601,13 @@ main(int ArgCount, char **Args)
     u64 CpuTimerFreq = EstimateCpuTimerFreq();
 
     bool InitOk = SDL_Init(SDL_INIT_VIDEO);
-    assert(InitOk && "SDL_Init failed");
+    Assert(InitOk && "SDL_Init failed");
 
     SDL_Window *pWindow = SDL_CreateWindow("Tufty", 
                                           FramebufWidth, FramebufHeight, 
                                           SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
-    assert(pWindow && "SDL_CreateWindow failed");
+    Assert(pWindow && "SDL_CreateWindow failed");
+    pgWindow = pWindow;
 
     // Window sizes are in "window units", which aren't always pixels
     //      (Retina: 1 unit = 2 pixels). Size the window so its drawable
@@ -564,27 +621,27 @@ main(int ArgCount, char **Args)
     SDL_SyncWindow(pWindow);
 
     SDL_Renderer *pRenderer = SDL_CreateRenderer(pWindow, NULL);
-    assert(pRenderer && "SDL_CreateRenderer failed");
+    Assert(pRenderer && "SDL_CreateRenderer failed");
 
     // Passing 1 below means present with every vertical refresh
     b32 VSyncOk = SDL_SetRenderVSync(pRenderer, 1);
-    assert(VSyncOk && "SDL_SetRenderVSync failed");
+    Assert(VSyncOk && "SDL_SetRenderVSync failed");
 
     b32 PresentationOk = SDL_SetRenderLogicalPresentation(pRenderer,
                                                           FramebufWidth,
                                                           FramebufHeight,
                                                           SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);
-    assert(PresentationOk && "SDL_SetRenderLogicalPresentation failed");
+    Assert(PresentationOk && "SDL_SetRenderLogicalPresentation failed");
 
     SDL_Texture *pTexture = SDL_CreateTexture(pRenderer,
                                               SDL_PIXELFORMAT_XRGB8888,
                                               SDL_TEXTUREACCESS_STREAMING,
                                               FramebufWidth,
                                               FramebufHeight);
-    assert(pTexture && "SDL_CreateTexture failed");
+    Assert(pTexture && "SDL_CreateTexture failed");
 
     b32 ScaleModeOk = SDL_SetTextureScaleMode(pTexture, SDL_SCALEMODE_NEAREST);
-    assert(ScaleModeOk && "SDL_SetTextureScaleMode failed");
+    Assert(ScaleModeOk && "SDL_SetTextureScaleMode failed");
 
     game_offscreen_buffer Framebuf = {};
     Framebuf.Width = FramebufWidth;
@@ -593,7 +650,7 @@ main(int ArgCount, char **Args)
     Framebuf.Pitch = FramebufWidth * FramebufBytesPerPixel;
     mem_idx FramebufSize = (mem_idx)Framebuf.Pitch * Framebuf.Height;
     Framebuf.pMemory = SDL_calloc(1, FramebufSize);
-    assert(Framebuf.pMemory && "framebuffer allocation failed");
+    Assert(Framebuf.pMemory && "framebuffer allocation failed");
 
     SDL_DisplayID Display = SDL_GetDisplayForWindow(pWindow);
     const SDL_DisplayMode *pMode = SDL_GetCurrentDisplayMode(Display);
@@ -618,10 +675,12 @@ main(int ArgCount, char **Args)
     GameMemory.fpDEBUGPlatformGetFilePathFromDialog = DEBUGPlatformGetFilePathFromDialog;
     GameMemory.fpDebugOutput = DebugOutput;
     GameMemory.fpDEBUGReadCpuTimer = ReadCpuTimer;
+    GameMemory.fpPlatformShowMessageBox = SDLShowMessageBox;
+    GameMemory.fpPlatformAssertFailed = SDLAssertFailed;
 
     mem_idx TotalSize = GameMemory.PermanentStorageSize + GameMemory.TransientStorageSize;
     void *pGameMemoryBlock = SDLAllocateGameMemory(TotalSize);
-    assert(pGameMemoryBlock && "game memory allocation failed");
+    Assert(pGameMemoryBlock && "game memory allocation failed");
     GameMemory.pPermanentStorage = pGameMemoryBlock;
     GameMemory.pTransientStorage = (u8 *)pGameMemoryBlock + GameMemory.PermanentStorageSize;
 
@@ -630,7 +689,7 @@ main(int ArgCount, char **Args)
     SDLBuildExePath(pGameCodeName, SourceGameCodePath, sizeof(SourceGameCodePath));
     SDLBuildExePath("lock.tmp", LockPath, sizeof(LockPath));
     sdl_game_code Game = SDLLoadGameCode(SourceGameCodePath);
-    assert(Game.fpUpdateAndRender && "couldn't load the game code");
+    Assert(Game.fpUpdateAndRender && "couldn't load the game code");
 
     SDL_Log("refresh: %.2f Hz | cpu timer: %llu Hz | memory at %p",
             RefreshHz, CpuTimerFreq, pGameMemoryBlock);

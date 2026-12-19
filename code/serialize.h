@@ -21,7 +21,7 @@ SaveProject(tilemap *pTilemap, player *pPlayer, arena *pTransArena)
     //              - the user closes the dialog box, or
     //              - an error, such as the file name buffer being too small, occurred.
     char *pSavepath = PushArray(pTransArena, char, gNullStringLen);
-    int GetFilePathResult = GetFilePathFromDialog(pSavepath, gNullStringLen, true);
+    int GetFilePathResult = fpGetFilePathFromDialog(pSavepath, gNullStringLen, true);
     if (GetFilePathResult == 0) { 
         return 0;
     }
@@ -65,7 +65,7 @@ SaveProject(tilemap *pTilemap, player *pPlayer, arena *pTransArena)
 
     // TODO(AARON): On Windows we have updated WriteEntireFile to return the number of bytes the file wrote,
     //      so that we can return that from this function.
-    mem_idx BytesWritten = WriteEntireFile(pSavepath, NumBytesToWrite, pOutfileArena->pBase);
+    mem_idx BytesWritten = fpWriteEntireFile(pSavepath, NumBytesToWrite, pOutfileArena->pBase);
     if (BytesWritten != NumBytesToWrite) {
         Result = 0;
     }
@@ -80,18 +80,18 @@ static mem_idx
 LoadProject(player *pPlayer, tilemap *pTilemap, arena *pTransArena)
 {
     char *pLoadedFileFilePath = PushArray(pTransArena, char, gNullStringLen);
-    int GetFilePathResult = GetFilePathFromDialog(pLoadedFileFilePath, gNullStringLen, false);
+    int GetFilePathResult = fpGetFilePathFromDialog(pLoadedFileFilePath, gNullStringLen, false);
     if (GetFilePathResult == 0) {
         return 0;
     }
 
-    u32 LoadedFileSize = GetFileSize(pLoadedFileFilePath);
+    u32 LoadedFileSize = fpGetFileSize(pLoadedFileFilePath);
     if (LoadedFileSize == 0) {
         return 0;
     } 
 
     u8 *pLoadedDataStart = PushArray(pTransArena, u8, LoadedFileSize);
-    mem_idx BytesReadIntoBuffer = ReadFileInto(pLoadedFileFilePath, LoadedFileSize, pLoadedDataStart);
+    mem_idx BytesReadIntoBuffer = fpReadFileInto(pLoadedFileFilePath, LoadedFileSize, pLoadedDataStart);
     if (BytesReadIntoBuffer == 0) {
         return 0;
     } 

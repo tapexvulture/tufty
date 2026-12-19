@@ -280,21 +280,25 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     undo_state *pUndoState = &pGameState->EditorState.UndoState;
 
     pgSharedProfData = pMemory->pgSharedProfData;
-    GetFileSize = pMemory->fpDEBUGPlatformGetFileSize;
-    FreeFileMemory = pMemory->fpDEBUGPlatformFreeFileMemory;
-    ReadEntireFile = pMemory->fpDEBUGPlatformReadEntireFile;
-    WriteEntireFile = pMemory->fpDEBUGPlatformWriteEntireFile;
-    GetFileWriteTime = pMemory->fpDEBUGPlatformGetFileWriteTime;
-    GetDirWriteTime = pMemory->fpDEBUGPlatformGetDirWriteTime;
-    GetListOfDirContents = pMemory->fpDEBUGPlatformGetListOfDirContents;
-    ReadFileInto = pMemory->fpDEBUGPlatformReadFileInto;
-    GetFilePathFromDialog = pMemory->fpDEBUGPlatformGetFilePathFromDialog;
-    DebugOutput = pMemory->fpDebugOutput;
-    ReadCpuTimer = pMemory->fpDEBUGReadCpuTimer;
+    fpGetFileSize = pMemory->fpDEBUGPlatformGetFileSize;
+    fpFreeFileMemory = pMemory->fpDEBUGPlatformFreeFileMemory;
+    fpReadEntireFile = pMemory->fpDEBUGPlatformReadEntireFile;
+    fpWriteEntireFile = pMemory->fpDEBUGPlatformWriteEntireFile;
+    fpGetFileWriteTime = pMemory->fpDEBUGPlatformGetFileWriteTime;
+    fpGetDirWriteTime = pMemory->fpDEBUGPlatformGetDirWriteTime;
+    fpGetListOfDirContents = pMemory->fpDEBUGPlatformGetListOfDirContents;
+    fpReadFileInto = pMemory->fpDEBUGPlatformReadFileInto;
+    fpGetFilePathFromDialog = pMemory->fpDEBUGPlatformGetFilePathFromDialog;
+    fpDebugOutput = pMemory->fpDebugOutput;
+    fpReadCpuTimer = pMemory->fpDEBUGReadCpuTimer;
+    fpShowMessageBox = pMemory->fpPlatformShowMessageBox;
+    fpAssertFailed = pMemory->fpPlatformAssertFailed;
 
     /************************* @InitBegin **************************/
     if (!pMemory->IsInitialized)
     {
+        Report("Report test: %d + %d = %d", 2, 2, 4);
+        Assert(2 + 2 == 5);
         // Seed random number generator
         pGameState->RandomSeries = SeedRandomSeries(pInput->CpuTimerReading);
 
@@ -310,7 +314,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         char *BagelFilePath = "bagel1.bmp";
         pGameState->pBagel = PushStruct(&pGameState->FailBitmapsArena, meta_bitmap);
         snprintf(pGameState->pBagel->FilePath, sizeof(pGameState->pBagel->FilePath), "%s", BagelFilePath);
-        mem_idx BagelSize = GetFileSize(pGameState->pBagel->FilePath);
+        mem_idx BagelSize = fpGetFileSize(pGameState->pBagel->FilePath);
         if (BagelSize) {
             pGameState->pBagel->Bitmap.Buffer.Size = BagelSize;
             pGameState->pBagel->Bitmap.Buffer.Data = PushArray(&pGameState->FailBitmapsArena, u8, BagelSize);
@@ -414,7 +418,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     //          we compare these with the OS's write times (in GetUpdatedReloadState). If the times match, no update has been made.
     //          If the times differ, we store the new time and set a ReadyToReload variable to true.
     //          Then we reload after three frames have elapsed.
-    u64 CheckTilesUpdateTime = GetDirWriteTime("tiles");
+    u64 CheckTilesUpdateTime = fpGetDirWriteTime("tiles");
     pTilemap->ReloadState = GetUpdatedReloadState(CheckTilesUpdateTime, pTilemap->ReloadState);
     if (pTilemap->ReloadState.WaitState == READY_TO_RELOAD) {
         LoadTileBitmapsDir(pTilemap, pTransArena);
@@ -630,7 +634,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 extern "C" GAME_GET_SOUND_SAMPLES(GameGetSoundSamples)
 {
     pgSharedProfData = pMemory->pgSharedProfData;
-    ReadCpuTimer = pMemory->fpDEBUGReadCpuTimer;
+    fpReadCpuTimer = pMemory->fpDEBUGReadCpuTimer;
     GameOutputSound(pSoundBuffer, 400);
 }
 ProfilerEndOfCompilationUnit;

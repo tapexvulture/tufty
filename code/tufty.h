@@ -36,17 +36,33 @@ static const s32 gStringLen = 255;
 static const s32 gNullStringLen = gStringLen + 1;
 
 // Platform services
-static debug_platform_get_file_size *GetFileSize;
-static debug_platform_free_file_memory *FreeFileMemory;
-static debug_platform_read_entire_file *ReadEntireFile;
-static debug_platform_write_entire_file *WriteEntireFile;
-static debug_platform_get_file_write_time *GetFileWriteTime;
-static debug_platform_get_dir_write_time *GetDirWriteTime;
-static debug_platform_get_list_of_dir_contents *GetListOfDirContents;
-static debug_platform_read_file_into *ReadFileInto;
-static debug_platform_get_file_path_from_dialog *GetFilePathFromDialog;
-static debug_output *DebugOutput;
-static debug_read_cpu_timer *ReadCpuTimer;
+static debug_platform_get_file_size *fpGetFileSize;
+static debug_platform_free_file_memory *fpFreeFileMemory;
+static debug_platform_read_entire_file *fpReadEntireFile;
+static debug_platform_write_entire_file *fpWriteEntireFile;
+static debug_platform_get_file_write_time *fpGetFileWriteTime;
+static debug_platform_get_dir_write_time *fpGetDirWriteTime;
+static debug_platform_get_list_of_dir_contents *fpGetListOfDirContents;
+static debug_platform_read_file_into *fpReadFileInto;
+static debug_platform_get_file_path_from_dialog *fpGetFilePathFromDialog;
+static debug_output *fpDebugOutput;
+static debug_read_cpu_timer *fpReadCpuTimer;
+static platform_show_message_box *fpShowMessageBox;
+static platform_assert_failed *fpAssertFailed;
+
+static void
+Report(const char *pFormat, ...)
+{
+    char Message[1024];
+
+    va_list Args;
+    va_start(Args, pFormat);
+    vsnprintf(Message, sizeof(Message), pFormat, Args);
+    va_end(Args);
+
+    fpDebugOutput("%s", Message);
+    fpShowMessageBox("Tufty", Message);
+}
 
 static void
 InitializeArena(arena *Arena, u8 *Start, mem_idx Size)
@@ -372,7 +388,7 @@ struct arr_meta_bitmap
             if (!pOsFilePaths[OsIdx].LoadedYet) {
                 int AddedIdx = Add(pOsFilePaths[OsIdx].FilePath);
                 if(AddedIdx == 0) {
-                    DebugOutput("Error: In %s, couldn't add OSFilePath %s because would have \
+                    fpDebugOutput("Error: In %s, couldn't add OSFilePath %s because would have \
                                 overflowed bitmaps list", __func__, pOsFilePaths[OsIdx].FilePath);
                 }
                 else {
@@ -388,7 +404,7 @@ struct arr_meta_bitmap
         for (int Slot = 0; Slot < Capacity; ++Slot) {
             meta_bitmap *pIt = Get(Slot);
             if (!pIt->IsEmpty()) {
-                mem_idx Size = GetFileSize(pIt->FilePath);
+                mem_idx Size = fpGetFileSize(pIt->FilePath);
                 if (Size) {
                     pIt->Bitmap.Buffer.Size = Size;
                     pIt->Bitmap.Buffer.Data = PushArray(&PixelsArena, u8, Size);
