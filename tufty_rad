@@ -14,6 +14,6 @@ type_view:
 target:
 {
   executable: "build/sdl_tufty.exe"
-  working_directory: "data/"
+  working_directory: data
   enabled: 1
 }

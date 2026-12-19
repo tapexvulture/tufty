@@ -12,10 +12,12 @@
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_timer.h>
 #include <SDL3/SDL_loadso.h>
+#include <SDL3/SDL_mouse.h>
 
 #include "tufty_platform.h"
 
-static bool GlobalRunning;
+static b32 GlobalRunning;
+static b32 GlobalPause;
 
 static const int FramebufWidth = 1920;
 static const int FramebufHeight = 1080;
@@ -167,6 +169,7 @@ SDLAddDirEntry(void *pUserData, const char *pDirname, const char *pFilename)
     size_t BytesNeeded = NameLen + 1;
     size_t BytesLeft = (size_t)(pListing->pEnd - pListing->pCursor);
     if (BytesNeeded > BytesLeft) {
+        pListing->Overflowed = true;
         return SDL_ENUM_SUCCESS;
     }
 
@@ -208,7 +211,7 @@ ReadCpuTimer(void)
 #if defined(__x86_64__) || defined(_M_X64)
     u64 Result = __builtin_ia32_rdtsc();
 #elif defined(__aarch64__)
-    u64 Result = __builtin_arm_rsr_64("cntvct_el0");
+    u64 Result = __builtin_arm_rsr64("cntvct_el0");
 #else
 #error "ReadCpuTimer: unsupported Cpu"
 #endif
@@ -251,13 +254,13 @@ static global_shared_prof_data gSharedProfData = {};
 
 // @PlatformMemoryBegin
 #if SDL_PLATFORM_WINDOWS
-extern "C" __declspec(dllimport) void * __stdcall
-VirtualAlloc(void *pAddress, size_t Size, unsigned long AllocationType, unsigned long Protect);
-static const unsigned long Win32MemCommit = 0x1000;
-static const unsigned long Win32MemReserve = 0x2000;
-static const unsigned long Win32PageReadWrite = 0x04;
+    extern "C" __declspec(dllimport) void * __stdcall
+    VirtualAlloc(void *pAddress, size_t Size, unsigned long AllocationType, unsigned long Protect);
+    static const unsigned long Win32MemCommit = 0x1000;
+    static const unsigned long Win32MemReserve = 0x2000;
+    static const unsigned long Win32PageReadWrite = 0x04;
 #else
-#include <sys/mman.h>
+    #include <sys/mman.h>
 #endif
 
 // For internal builds we put game memory at a fixed address,
@@ -276,10 +279,10 @@ SDLAllocateGameMemory(mem_idx Size)
     unsigned long AllocationType = Win32MemReserve | Win32MemCommit;
     void *pResult = VirtualAlloc(pBaseAddress, Size, AllocationType, Win32PageReadWrite);
 #else
-    void *pResult = mmap(BaseAddress, Size, PROT_READ | PROT_WRITE,
+    void *pResult = mmap(pBaseAddress, Size, PROT_READ | PROT_WRITE,
                          MAP_PRIVATE | MAP_ANON, -1, 0);
     if (pResult == MAP_FAILED) {
-        Result = 0;
+        pResult = 0;
     }
 #endif
 
@@ -299,11 +302,11 @@ struct sdl_game_code
 };
 
 #if SDL_PLATFORM_WINDOWS
-static const char *pGameCodeName = "tufty.dll";
-static const char *pTempGameCodeName = "tufty_temp.dll";
+    static const char *pGameCodeName = "tufty.dll";
+    static const char *pTempGameCodeName = "tufty_temp.dll";
 #else
-static const char *pGameCodeName = "tufty.dylib";
-static const char *pTempGameCodeName = "tufty_temp.dylib";
+    static const char *pGameCodeName = "tufty.dylib";
+    static const char *pTempGameCodeName = "tufty_temp.dylib";
 #endif
 
 // Builds a path to a file sitting next to the executable in build/
@@ -326,13 +329,13 @@ SDLLoadGameCode(char *pSourcepath, char *pTemppath)
     //      the game is running
     b32 Copied = SDL_CopyFile(pSourcepath, pTemppath);
     if (!Copied) {
-        SDL_Log("couldn't copy %s: %s:", pSourcepath, SDL_GetError());
+        SDL_Log("couldn't copy %s: %s", pSourcepath, SDL_GetError());
         return Result;
     }
 
     Result.pLibrary = SDL_LoadObject(pTemppath);
-    if(!Result.pLibrary) {
-        SDL_Log("couldn't load %s: %s:", pTemppath, SDL_GetError());
+    if (!Result.pLibrary) {
+        SDL_Log("couldn't load %s: %s", pTemppath, SDL_GetError());
         return Result;
     }
 
@@ -347,8 +350,53 @@ SDLLoadGameCode(char *pSourcepath, char *pTemppath)
 
     return Result;
 }
+// @PlatformDllEnd
+
+// @PlatformInputBegin
+static void
+SDLProcessButton(game_button_state *pNewState, b32 IsDown)
+{
+    if (pNewState->EndedDown != IsDown) {
+        pNewState->EndedDown = IsDown;
+        ++pNewState->HalfTransitionCount;
+    }
+}
+
+static void
+SDLPrepareInput(game_input *pNewInput, game_input *pOldInput)
+{
+    game_controller_input *pOldKeyboard = GetController(pOldInput, 0);
+    gam_controller_input *pNewKeyboard = GetController(pNewInput, 0);
+    *pNewKeyboard = {};
+    pNewKeyboard->IsConnected = true;
+    int ButtonCount = (int)ArrayCount(pNewKeyboard->Buttons);
+    for (int i = 0; i < ButtonCount; ++i) {
+        b32 WasDown = pOldKeyboard->Buttons[i].EndedDown;
+        pNewKeyboard->Buttons[i].EndedDown = WasDown;
+    }
+
+    game_mouse_input *pOldMouse = &pOldInput->Mouse;
+    game_mouse_input *pNewMouse = &pNewInput->Mouse;
+    *pNewMouse = {};
+    int MouseButtonCount = (int)ArrayCount(pNewMouse->Buttons);
+    for (int i = 0; i < MouseButtonCount; ++i) {
+        b32 WasDown = pOldMouse->Buttons[i].EndedDown;
+        pNewMouse->Buttons[i].EndedDown = WasDown;
+    }
+
+    dev_keys *pOldDevKeys = &pOldInput->DevKeys;
+    dev_keys *pNewDevKeys = &pNewInput->DevKeys;
+    *pNewDevKeys = {};
+    int DevKeyCount = (int)ArrayCount(pNewDevKeys->Keys);
+    for (int i = 0; i < DevKeyCount; ++i) {
+        b32 WasDown = pOldDevKeys->Keys[i].EndedDown;
+        pNewDevKeys->Keys[i].EndedDown = WasDown;
+    }
+}
 
 
+
+// @PlatformInputEnd
 
 int
 main(int ArgCount, char **Args)
@@ -380,6 +428,7 @@ main(int ArgCount, char **Args)
     SDL_Renderer *pRenderer = SDL_CreateRenderer(pWindow, NULL);
     assert(pRenderer && "SDL_CreateRenderer failed");
 
+    // Passing 1 below means present with every vertical refresh
     b32 VSyncOk = SDL_SetRenderVSync(pRenderer, 1);
     assert(VSyncOk && "SDL_SetRenderVSync failed");
 
@@ -455,6 +504,7 @@ main(int ArgCount, char **Args)
 
     u64 LastCounter = ReadCpuTimer();
 
+    //@PlatformGameLoopBegin
     GlobalRunning = true;
     while (GlobalRunning) {
         SDL_Event Event;
@@ -481,6 +531,7 @@ main(int ArgCount, char **Args)
         pNewInput = pOldInput;
         pOldInput = pTemp;
     }
+    //@PlatformGameLoopEnd
 
     EndAndPrintProfile();
 
