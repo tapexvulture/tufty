@@ -366,7 +366,7 @@ static void
 SDLPrepareInput(game_input *pNewInput, game_input *pOldInput)
 {
     game_controller_input *pOldKeyboard = GetController(pOldInput, 0);
-    gam_controller_input *pNewKeyboard = GetController(pNewInput, 0);
+    game_controller_input *pNewKeyboard = GetController(pNewInput, 0);
     *pNewKeyboard = {};
     pNewKeyboard->IsConnected = true;
     int ButtonCount = (int)ArrayCount(pNewKeyboard->Buttons);
@@ -394,10 +394,109 @@ SDLPrepareInput(game_input *pNewInput, game_input *pOldInput)
     }
 }
 
+static void
+SDLProcessKey(SDL_Scancode Key, b32 IsDown, 
+              game_controller_input *pKeyboard, dev_keys *pDevKeys)
+{
+    game_button_state *pButton = 0;
+    switch (Key) {
+        case SDL_SCANCODE_W:        pButton = &pKeyboard->MoveUp; break;
+        case SDL_SCANCODE_A:        pButton = &pKeyboard->MoveLeft; break;
+        case SDL_SCANCODE_S:        pButton = &pKeyboard->MoveDown; break;
+        case SDL_SCANCODE_D:        pButton = &pKeyboard->MoveRight; break;
+        case SDL_SCANCODE_Q:        pButton = &pKeyboard->LeftShoulder; break;
+        case SDL_SCANCODE_E:        pButton = &pKeyboard->RightShoulder; break;
+        case SDL_SCANCODE_I:        pButton = &pKeyboard->ActionUp; break;
+        case SDL_SCANCODE_J:        pButton = &pKeyboard->ActionLeft; break;
+        case SDL_SCANCODE_K:        pButton = &pKeyboard->ActionDown; break;
+        case SDL_SCANCODE_L:        pButton = &pKeyboard->ActionRight; break;
+        case SDL_SCANCODE_ESCAPE:   pButton = &pKeyboard->Start; break;
+        case SDL_SCANCODE_SPACE:    pButton = &pKeyboard->Back; break;
+        case SDL_SCANCODE_UP:       pButton = &pKeyboard->ZoomIn; break;
+        case SDL_SCANCODE_DOWN:     pButton = &pKeyboard->ZoomOut; break;
+#if TUFTY_INTERNAL
+        case SDL_SCANCODE_F1:       pButton = &pDevKeys->F1; break;
+        case SDL_SCANCODE_F2:       pButton = &pDevKeys->F2; break;
+        case SDL_SCANCODE_F3:       pButton = &pDevKeys->F3; break;
+        case SDL_SCANCODE_F4:       pButton = &pDevKeys->F4; break;
+        case SDL_SCANCODE_F5:       pButton = &pDevKeys->F5; break;
+        case SDL_SCANCODE_F6:       pButton = &pDevKeys->F6; break;
+        case SDL_SCANCODE_F7:       pButton = &pDevKeys->F7; break;
+        case SDL_SCANCODE_F8:       pButton = &pDevKeys->F8; break;
+        case SDL_SCANCODE_F9:       pButton = &pDevKeys->F9; break;
+        case SDL_SCANCODE_F10:      pButton = &pDevKeys->F10; break;
+        case SDL_SCANCODE_Z:        pButton = &pDevKeys->Z; break;
+        case SDL_SCANCODE_Y:        pButton = &pDevKeys->Y; break;
+        case SDL_SCANCODE_C:        pButton = &pDevKeys->C; break;
+#if SDL_PLATFORM_MACOS
+        // We capture Command key and store it as dev_keys.Ctrl on MacOS
+        case SDL_SCANCODE_LGUI:     pButton = &pDevKeys->Ctrl; break;
+        case SDL_SCANCODE_RGUI:     pButton = &pDevKeys->Ctrl; break;
+#else
+        case SDL_SCANCODE_LCTRL:    pButton = &pDevKeys->Ctrl; break;
+        case SDL_SCANCODE_RCTRL:    pButton = &pDevKeys->Ctrl; break;
+#endif
+#endif
+        default: break;
+    }
 
+    if (pButton) {
+        SDLProcessButton(pButton, IsDown);
+    }
+
+#if TUFTY_INTERNAL
+    b32 PausePressed = (Key == SDL_SCANCODE_P) && IsDown;
+    if (PausePressed) {
+        GlobalPause = !GlobalPause;
+    }
+#endif
+}
+
+static void
+SDLProcessMouseButton(u8 Button, b32 IsDown, game_mouse_input *pMouse)
+{
+    game_button_state *pButton = 0;
+    if (Button == SDL_BUTTON_LEFT) {
+        pButton = &pMouse->Primary;
+    }
+    else if (Button == SDL_BUTTON_MIDDLE) {
+        pButton = &pMouse->WheelClick;
+    }
+    else if (Button == SDL_BUTTON_RIGHT) {
+        pButton = &pMouse->Secondary;
+    }
+
+    if (pButton) {
+        SDLProcessButton(pButton, IsDown);
+    }
+}
+
+// Convert mouse position from window units to framebuf pixels,
+//      accounting for pixel density and integer scaling 
+static void
+SDLGetMouseFramebufPosition(SDL_Renderer *pRenderer, game_mouse_input *pMouse)
+{
+    // Get the mouse position relative to the window's top-left corner,
+    //      in "window units". On Windows, 1 window unit = 1 pixel,
+    //      but on macos retina displays, 1 window unit = 2 pixels. 
+    f32 MouseWindowX = 0;
+    f32 MouseWindowY = 0;
+    SDL_GetMouseState(&MouseWindowX, &MouseWindowY);
+
+    // Convert to pixel positions in the game's framebuffer
+    f32 MouseFramebufX = 0;
+    f32 MouseFramebufY = 0;
+    SDL_RenderCoordinatesFromWindow(pRenderer, MouseWindowX, MouseWindowY,
+                                    &MouseFramebufX, &MouseFramebufY);
+
+    // Convert from float to int coordinates
+    f32 FlooredMouseX = SDL_floorf(MouseFramebufX);
+    f32 FlooredMouseY = SDL_floorf(MouseFramebufY);
+    pMouse->X = (s32)FlooredMouseX;
+    pMouse->Y = (s32)FlooredMouseY;
+}
 
 // @PlatformInputEnd
-
 int
 main(int ArgCount, char **Args)
 {
@@ -507,15 +606,38 @@ main(int ArgCount, char **Args)
     //@PlatformGameLoopBegin
     GlobalRunning = true;
     while (GlobalRunning) {
+        SDLPrepareInput(pNewInput, pOldInput);
+        game_controller_input *pKeyboard = GetController(pNewInput, 0);
+
         SDL_Event Event;
         while (SDL_PollEvent(&Event)) {
             if (Event.type == SDL_EVENT_QUIT) {
                 GlobalRunning = false;
             }
+            else if (Event.type == SDL_EVENT_KEY_DOWN
+                     || Event.type == SDL_EVENT_KEY_UP) {
+
+                        // Ignore the OS repeating a held key
+                        if (Event.key.repeat == false) {
+                            b32 IsDown = Event.key.down;
+                            SDLProcessKey(Event.key.scancode, IsDown, pKeyboard, &pNewInput->DevKeys);
+                    }
+            }
+            else if (Event.type == SDL_EVENT_MOUSE_BUTTON_DOWN
+                     || Event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+
+                        b32 IsDown = Event.button.down;
+                        SDLProcessMouseButton(Event.button.button, IsDown, &pNewInput->Mouse);
+            }
         }
-        pNewInput->dtForFrame = TargetSecondsPerFrame;
-        pNewInput->CpuTimerReading = ReadCpuTimer();
-        Game.fpUpdateAndRender(&GameMemory, pNewInput, &Framebuf);
+
+        SDLGetMouseFramebufPosition(pRenderer, &pNewInput->Mouse);
+        
+        if (GlobalPause == false) {
+            pNewInput->dtForFrame = TargetSecondsPerFrame;
+            pNewInput->CpuTimerReading = ReadCpuTimer();
+            Game.fpUpdateAndRender(&GameMemory, pNewInput, &Framebuf);
+        }
 
         SDL_UpdateTexture(pTexture, NULL, Framebuf.pMemory, Framebuf.Pitch);
         SDL_RenderClear(pRenderer);
