@@ -249,10 +249,10 @@ DEBUGPrintFps(bitmap *pDestBitmap, f32 NewFpsReading, arena *pDebugTextArena)
 }
 
 static void
-DrawFilepathTooltip(bitmap *pDestBitmap, arena *pDebugTextArena, 
+DrawFilePathTooltip(bitmap *pDestBitmap, arena *pDebugTextArena, 
                     v2f MouseCoords, meta_bitmap *pHoveredBitmap)
 {
-    f32 TooltipWidth = ((f32)strlen(pHoveredBitmap->Filepath)) * 11.2f;
+    f32 TooltipWidth = ((f32)strlen(pHoveredBitmap->FilePath)) * 11.2f;
     v2f TooltipMin = MouseCoords + v2f{20.0f, -30.0f};
     if (TooltipMin.X + TooltipWidth >= pDestBitmap->Width) {
         TooltipMin.X -= TooltipWidth;
@@ -260,7 +260,7 @@ DrawFilepathTooltip(bitmap *pDestBitmap, arena *pDebugTextArena,
     v2f TooltipMax = TooltipMin + v2f{TooltipWidth, 30.0f};
     DrawSpecialRect(pDestBitmap, TooltipMin, TooltipMax, rgb_color{1, 1, 0.88f, 0.75f}, rgb_color{0, 0, 0, 0});
     DrawStbFont(pDestBitmap, TooltipMin.X + 5.0f, TooltipMin.Y + 6.0f, 
-                  pHoveredBitmap->Filepath, pDebugTextArena, rgb_color{0, 0, 0, 1}, 2.0f);
+                  pHoveredBitmap->FilePath, pDebugTextArena, rgb_color{0, 0, 0, 1}, 2.0f);
 }
 
 static void
@@ -480,7 +480,7 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
                 // If hovering for a half second or more
                 if (pCursorState->HoverTime >= 0.5f) {
                     meta_bitmap *pHoveredBitmap = pTilemap->TileTypes.Get(pMenuHovered->Slot);
-                    DrawFilepathTooltip(pWrappedOsFramebuf, pTransArena, gMousePx, pHoveredBitmap);
+                    DrawFilePathTooltip(pWrappedOsFramebuf, pTransArena, gMousePx, pHoveredBitmap);
                 }
             }
         }
@@ -496,7 +496,7 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
                     s32 HoveredTileValue = GetTileValue(pThisFrameState->TileValues, MouseTile);
                     meta_bitmap *pHoveredTileType = pTilemap->TileTypes.Get(HoveredTileValue);
                     if (pHoveredTileType->IsMissing()) {
-                        DrawFilepathTooltip(pWrappedOsFramebuf, pTransArena, gMousePx, pHoveredTileType);
+                        DrawFilePathTooltip(pWrappedOsFramebuf, pTransArena, gMousePx, pHoveredTileType);
                     }
                 }
 

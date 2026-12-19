@@ -45,7 +45,7 @@ DEBUG_PLATFORM_GET_FILE_SIZE(DEBUGPlatformGetFileSize)
     u32 Result = 0;
 
     SDL_PathInfo Info;
-    b32 Found = SDL_GetPathInfo(pFilepath, &Info);
+    b32 Found = SDL_GetPathInfo(pFilePath, &Info);
     if (Found) {
         Result = SafeTruncateU64ToU32(Info.size);
     }
@@ -63,7 +63,7 @@ DEBUG_PLATFORM_READ_ENTIRE_FILE(DEBUGPlatformReadEntireFile)
     debug_read_file_result Result = {};
 
     size_t Size = 0;
-    void *pContents = SDL_LoadFile(pFilename, &Size);
+    void *pContents = SDL_LoadFile(pFileName, &Size);
     if (pContents) {
         Result.Contents = pContents;
         Result.ContentsSize = SafeTruncateU64ToU32(Size);
@@ -76,7 +76,7 @@ DEBUG_PLATFORM_WRITE_ENTIRE_FILE(DEBUGPlatformWriteEntireFile)
 {
     mem_idx BytesWritten = 0;
 
-    b32 Saved = SDL_SaveFile(pFilepath, pWriteHere, BufferSize);
+    b32 Saved = SDL_SaveFile(pFilePath, pWriteHere, BufferSize);
     if (Saved) {
         BytesWritten = BufferSize;
     }
@@ -88,7 +88,7 @@ DEBUG_PLATFORM_READ_FILE_INTO(DEBUGPlatformReadFileInto)
 {
     u32 Result = 0;
 
-    SDL_IOStream *pFile = SDL_IOFromFile(pFilepath, "rb");
+    SDL_IOStream *pFile = SDL_IOFromFile(pFilePath, "rb");
     if (!pFile) {
         return Result;
     }
@@ -124,13 +124,13 @@ SDLGetPathWriteTime(char *pPath)
 
 DEBUG_PLATFORM_GET_FILE_WRITE_TIME(DEBUGPlatformGetFileWriteTime)
 {
-    u64 Result = SDLGetPathWriteTime(pFilename);
+    u64 Result = SDLGetPathWriteTime(pFileName);
     return Result;
 }
 
 DEBUG_PLATFORM_GET_DIR_WRITE_TIME(DEBUGPlatformGetDirWriteTime)
 {
-    u64 Result = SDLGetPathWriteTime(pDirname);
+    u64 Result = SDLGetPathWriteTime(pDirName);
     return Result;
 }
 
@@ -143,23 +143,23 @@ struct sdl_dir_listing
 };
 
 static SDL_EnumerationResult SDLCALL
-SDLAddDirEntry(void *pUserData, const char *pDirname, const char *pFilename)
+SDLAddDirEntry(void *pUserData, const char *pDirName, const char *pFileName)
 {
     sdl_dir_listing *pListing = (sdl_dir_listing *)pUserData;
 
     // Skip hidden files, e.g., ".DS_Store" or "._tile.bmp" on mac
-    b32 IsHidden = (pFilename[0] == '.');
+    b32 IsHidden = (pFileName[0] == '.');
     if (IsHidden) {
         return SDL_ENUM_CONTINUE;
     }
 
-    size_t NameLen = SDL_strlen(pFilename);
+    size_t NameLen = SDL_strlen(pFileName);
     size_t ExtensionLen = 4;
     if (NameLen <= ExtensionLen) {
         return SDL_ENUM_CONTINUE;
     }
 
-    const char *pExtension = pFilename + NameLen - ExtensionLen;
+    const char *pExtension = pFileName + NameLen - ExtensionLen;
     b32 IsBmp = (SDL_strcasecmp(pExtension, ".bmp") == 0);
     if (!IsBmp) {
         return SDL_ENUM_CONTINUE;
@@ -173,7 +173,7 @@ SDLAddDirEntry(void *pUserData, const char *pDirname, const char *pFilename)
         return SDL_ENUM_SUCCESS;
     }
 
-    SDL_memcpy(pListing->pCursor, pFilename, BytesNeeded);
+    SDL_memcpy(pListing->pCursor, pFileName, BytesNeeded);
     pListing->pCursor += BytesNeeded;
     ++pListing->Count;
 
@@ -183,14 +183,14 @@ SDLAddDirEntry(void *pUserData, const char *pDirname, const char *pFilename)
 DEBUG_PLATFORM_GET_LIST_OF_DIR_CONTENTS(DEBUGPlatformGetListOfDirContents)
 {
     sdl_dir_listing Listing = {};
-    Listing.pCursor = pGamePackedFilenames->Data;
-    Listing.pEnd = pGamePackedFilenames->Data + pGamePackedFilenames->Size;
+    Listing.pCursor = pGamePackedFileNames->Data;
+    Listing.pEnd = pGamePackedFileNames->Data + pGamePackedFileNames->Size;
 
     b32 Listed = SDL_EnumerateDirectory(pDirName, SDLAddDirEntry, &Listing);
 
     // Same behavior as the old layers for now: report 0 on failure or 
     //      overflow. Giving "too many" its own result is a planned fix.
-    if (Listed == false || Listing.Overflowed) {
+    if (!Listed || Listing.Overflowed) {
         *pNumFilesFound = 0;
         return;
     }
@@ -198,7 +198,7 @@ DEBUG_PLATFORM_GET_LIST_OF_DIR_CONTENTS(DEBUGPlatformGetListOfDirContents)
     *pNumFilesFound = Listing.Count;
 }
 
-DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(DEBUGPlatformGetFilepathFromDialog)
+DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(DEBUGPlatformGetFilePathFromDialog)
 {
     return 0;
 }
@@ -299,55 +299,94 @@ struct sdl_game_code
     // Either can be 0 if loading failed so must check before calling
     game_update_and_render *fpUpdateAndRender;
     game_get_sound_samples *fpGetSoundSamples;
+
+    // Where this copy was loaded from, so unloading can delete it
+    char TempPath[1024];
 };
 
 #if SDL_PLATFORM_WINDOWS
     static const char *pGameCodeName = "tufty.dll";
-    static const char *pTempGameCodeName = "tufty_temp.dll";
+    static const char *pTempGameCodeFormat = "tufty_temp_%u.dll";
 #else
     static const char *pGameCodeName = "tufty.dylib";
-    static const char *pTempGameCodeName = "tufty_temp.dylib";
+    static const char *pTempGameCodeFormat = "tufty_temp_%u.dylib";
 #endif
 
-// Builds a path to a file sitting next to the executable in build/
+static u32 GlobalGameCodeLoadCount;
+
+// Builds a Path to a file sitting next to the executable in build/
 static void
-SDLBuildExePath(const char *pFilename, char *pDest, int DestSize)
+SDLBuildExePath(const char *pFileName, char *pDest, int DestSize)
 {
-    const char *pBasepath = SDL_GetBasePath();
-    assert(pBasepath && "SDL_GetBasePath failed");
-    SDL_snprintf(pDest, DestSize, "%s%s", pBasepath, pFilename);
+    const char *pBasePath = SDL_GetBasePath();
+    assert(pBasePath && "SDL_GetBasePath failed");
+    SDL_snprintf(pDest, DestSize, "%s%s", pBasePath, pFileName);
 }
 
 static sdl_game_code
-SDLLoadGameCode(char *pSourcepath, char *pTemppath)
+SDLLoadGameCode(char *pSourcePath)
 {
     sdl_game_code Result = {};
 
-    Result.LastWriteTime = SDLGetPathWriteTime(pSourcepath);
+    Result.LastWriteTime = SDLGetPathWriteTime(pSourcePath);
+
+    // Each load gets a new temp name: macos caches loaded libraries
+    //      by Path, so reusing a name would hand back the old code
+    char TempName[64];
+    SDL_snprintf(TempName, sizeof(TempName), pTempGameCodeFormat, GlobalGameCodeLoadCount);
+    ++GlobalGameCodeLoadCount;
+    SDLBuildExePath(TempName, Result.TempPath, sizeof(Result.TempPath));
 
     // Load a copy so the compiler can overwrite the original while
     //      the game is running
-    b32 Copied = SDL_CopyFile(pSourcepath, pTemppath);
+    b32 Copied = SDL_CopyFile(pSourcePath, Result.TempPath);
     if (!Copied) {
-        SDL_Log("couldn't copy %s: %s", pSourcepath, SDL_GetError());
+        SDL_Log("couldn't copy %s: %s", pSourcePath, SDL_GetError());
         return Result;
     }
 
-    Result.pLibrary = SDL_LoadObject(pTemppath);
+    Result.pLibrary = SDL_LoadObject(Result.TempPath);
     if (!Result.pLibrary) {
-        SDL_Log("couldn't load %s: %s", pTemppath, SDL_GetError());
+        SDL_Log("couldn't load %s: %s", Result.TempPath, SDL_GetError());
         return Result;
     }
 
-    SDL_FunctionPointer fpUpdateAndRender = SDL_LoadFunction(Result.pLibrary, "GameUpdateAndRender");
-    SDL_FunctionPointer fpGetSoundSamples = SDL_LoadFunction(Result.pLibrary, "GameGetSoundSamples");
+    SDL_FunctionPointer fpUpdateAndRender = 
+        SDL_LoadFunction(Result.pLibrary, "GameUpdateAndRender");
+    SDL_FunctionPointer fpGetSoundSamples = 
+        SDL_LoadFunction(Result.pLibrary, "GameGetSoundSamples");
 
-    // Only accept the code if both functions are there.
+    // Only accept the code if both functions are there
     if (fpUpdateAndRender && fpGetSoundSamples) {
         Result.fpUpdateAndRender = (game_update_and_render *)fpUpdateAndRender;
         Result.fpGetSoundSamples = (game_get_sound_samples *)fpGetSoundSamples;
     }
 
+    return Result;
+}
+
+static void
+SDLUnloadGameCode(sdl_game_code *pGame)
+{
+    if (pGame->pLibrary) {
+        SDL_UnloadObject(pGame->pLibrary);
+        // Delete temp copy so they don't pile up in build/
+        SDL_RemovePath(pGame->TempPath);
+    }
+
+    *pGame = {};
+}
+
+static b32
+SDLShouldReloadGameCode(sdl_game_code *pGame, char *pSourcePath, char *pLockPath)
+{
+    u64 WriteTime = SDLGetPathWriteTime(pSourcePath);
+    b32 TimeChanged = (WriteTime != pGame->LastWriteTime);
+
+    SDL_PathInfo Info;
+    b32 BuildInProgress = SDL_GetPathInfo(pLockPath, &Info);
+
+    b32 Result = (TimeChanged && !BuildInProgress);
     return Result;
 }
 // @PlatformDllEnd
@@ -495,8 +534,8 @@ SDLGetMouseFramebufPosition(SDL_Renderer *pRenderer, game_mouse_input *pMouse)
     pMouse->X = (s32)FlooredMouseX;
     pMouse->Y = (s32)FlooredMouseY;
 }
-
 // @PlatformInputEnd
+
 int
 main(int ArgCount, char **Args)
 {
@@ -576,7 +615,7 @@ main(int ArgCount, char **Args)
     GameMemory.fpDEBUGPlatformGetFileWriteTime = DEBUGPlatformGetFileWriteTime;
     GameMemory.fpDEBUGPlatformGetDirWriteTime = DEBUGPlatformGetDirWriteTime;
     GameMemory.fpDEBUGPlatformGetListOfDirContents = DEBUGPlatformGetListOfDirContents;
-    GameMemory.fpDEBUGPlatformGetFilepathFromDialog = DEBUGPlatformGetFilepathFromDialog;
+    GameMemory.fpDEBUGPlatformGetFilePathFromDialog = DEBUGPlatformGetFilePathFromDialog;
     GameMemory.fpDebugOutput = DebugOutput;
     GameMemory.fpDEBUGReadCpuTimer = ReadCpuTimer;
 
@@ -587,11 +626,10 @@ main(int ArgCount, char **Args)
     GameMemory.pTransientStorage = (u8 *)pGameMemoryBlock + GameMemory.PermanentStorageSize;
 
     char SourceGameCodePath[1024];
-    char TempGameCodePath[1024];
+    char LockPath[1024];
     SDLBuildExePath(pGameCodeName, SourceGameCodePath, sizeof(SourceGameCodePath));
-    SDLBuildExePath(pTempGameCodeName, TempGameCodePath, sizeof(TempGameCodePath));
-    sdl_game_code Game = SDLLoadGameCode(SourceGameCodePath, TempGameCodePath);
-
+    SDLBuildExePath("lock.tmp", LockPath, sizeof(LockPath));
+    sdl_game_code Game = SDLLoadGameCode(SourceGameCodePath);
     assert(Game.fpUpdateAndRender && "couldn't load the game code");
 
     SDL_Log("refresh: %.2f Hz | cpu timer: %llu Hz | memory at %p",
@@ -606,6 +644,13 @@ main(int ArgCount, char **Args)
     //@PlatformGameLoopBegin
     GlobalRunning = true;
     while (GlobalRunning) {
+        b32 ShouldReload = SDLShouldReloadGameCode(&Game, SourceGameCodePath, LockPath);
+        if (ShouldReload) {
+            SDLUnloadGameCode(&Game);
+            Game = SDLLoadGameCode(SourceGameCodePath);
+            SDL_Log("reloaded game code: %s", Game.TempPath);
+        }
+
         SDLPrepareInput(pNewInput, pOldInput);
         game_controller_input *pKeyboard = GetController(pNewInput, 0);
 
@@ -633,7 +678,7 @@ main(int ArgCount, char **Args)
 
         SDLGetMouseFramebufPosition(pRenderer, &pNewInput->Mouse);
         
-        if (GlobalPause == false) {
+        if (GlobalPause == false && Game.fpUpdateAndRender) {
             pNewInput->dtForFrame = TargetSecondsPerFrame;
             pNewInput->CpuTimerReading = ReadCpuTimer();
             Game.fpUpdateAndRender(&GameMemory, pNewInput, &Framebuf);
@@ -656,6 +701,7 @@ main(int ArgCount, char **Args)
     //@PlatformGameLoopEnd
 
     EndAndPrintProfile();
+    SDLUnloadGameCode(&Game);
 
     SDL_free(Framebuf.pMemory);
     SDL_DestroyTexture(pTexture);

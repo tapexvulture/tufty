@@ -11,7 +11,7 @@ SaveProject(tilemap *pTilemap, player *pPlayer, arena *pTransArena)
 
     mem_idx Result = 0;
 
-    // On Windows we call GetSaveFilenameA. It returns either nonzero or zero.
+    // On Windows we call GetSaveFileNameA. It returns either nonzero or zero.
     //      The return value is NONZERO if: 
     //              - the user specifies a filepath, and 
     //              - clicks the OK button, and
@@ -21,8 +21,8 @@ SaveProject(tilemap *pTilemap, player *pPlayer, arena *pTransArena)
     //              - the user closes the dialog box, or
     //              - an error, such as the file name buffer being too small, occurred.
     char *pSavepath = PushArray(pTransArena, char, gNullStringLen);
-    int GetFilepathResult = GetFilepathFromDialog(pSavepath, gNullStringLen, true);
-    if (GetFilepathResult == 0) { 
+    int GetFilePathResult = GetFilePathFromDialog(pSavepath, gNullStringLen, true);
+    if (GetFilePathResult == 0) { 
         return 0;
     }
 
@@ -43,15 +43,15 @@ SaveProject(tilemap *pTilemap, player *pPlayer, arena *pTransArena)
     pHeader->NumTileTypes = pTilemap->TileTypes.CountNonEmptySlots();
 
     // Tile type filepaths
-    pHeader->TileTypeFilepathsOffset = pOutfileArena->Used;
+    pHeader->TileTypeFilePathsOffset = pOutfileArena->Used;
     arr_meta_bitmap *pTypes = &pTilemap->TileTypes;
     for (int Slot = 0; Slot < pTypes->Capacity; ++Slot) {
         meta_bitmap *pIt = pTypes->Get(Slot);
         if (pIt->IsEmpty() == false) {
-            mem_idx FilepathLen = strlen(pIt->Filepath);
-            ++FilepathLen;
-            char *FilepathBufferInOutfile = PushPackedArray(pOutfileArena, char, FilepathLen);
-            snprintf(FilepathBufferInOutfile, FilepathLen, "%s", pIt->Filepath);
+            mem_idx FilePathLen = strlen(pIt->FilePath);
+            ++FilePathLen;
+            char *FilePathBufferInOutfile = PushPackedArray(pOutfileArena, char, FilePathLen);
+            snprintf(FilePathBufferInOutfile, FilePathLen, "%s", pIt->FilePath);
         }
     }
 
@@ -79,19 +79,19 @@ SaveProject(tilemap *pTilemap, player *pPlayer, arena *pTransArena)
 static mem_idx
 LoadProject(player *pPlayer, tilemap *pTilemap, arena *pTransArena)
 {
-    char *pLoadedFileFilepath = PushArray(pTransArena, char, gNullStringLen);
-    int GetFilepathResult = GetFilepathFromDialog(pLoadedFileFilepath, gNullStringLen, false);
-    if (GetFilepathResult == 0) {
+    char *pLoadedFileFilePath = PushArray(pTransArena, char, gNullStringLen);
+    int GetFilePathResult = GetFilePathFromDialog(pLoadedFileFilePath, gNullStringLen, false);
+    if (GetFilePathResult == 0) {
         return 0;
     }
 
-    u32 LoadedFileSize = GetFileSize(pLoadedFileFilepath);
+    u32 LoadedFileSize = GetFileSize(pLoadedFileFilePath);
     if (LoadedFileSize == 0) {
         return 0;
     } 
 
     u8 *pLoadedDataStart = PushArray(pTransArena, u8, LoadedFileSize);
-    mem_idx BytesReadIntoBuffer = ReadFileInto(pLoadedFileFilepath, LoadedFileSize, pLoadedDataStart);
+    mem_idx BytesReadIntoBuffer = ReadFileInto(pLoadedFileFilePath, LoadedFileSize, pLoadedDataStart);
     if (BytesReadIntoBuffer == 0) {
         return 0;
     } 
@@ -106,13 +106,13 @@ LoadProject(player *pPlayer, tilemap *pTilemap, arena *pTransArena)
         }
     }
 
-    char *pFilepathToCopyCursor = (char *)(pLoadedDataStart + pHeader->TileTypeFilepathsOffset);
+    char *pFilePathToCopyCursor = (char *)(pLoadedDataStart + pHeader->TileTypeFilePathsOffset);
     arr_meta_bitmap *pTileTypes = &pTilemap->TileTypes;
     pTileTypes->FullClear();
     for (int NthTileType = 0; NthTileType < pHeader->NumTileTypes; ++NthTileType) {
-        int AddedToSlotN = pTileTypes->Add(pFilepathToCopyCursor);
+        int AddedToSlotN = pTileTypes->Add(pFilePathToCopyCursor);
         assert(AddedToSlotN);
-        pFilepathToCopyCursor += strlen(pFilepathToCopyCursor) + 1;
+        pFilePathToCopyCursor += strlen(pFilePathToCopyCursor) + 1;
     }
 
     // Tile values

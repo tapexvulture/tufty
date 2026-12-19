@@ -2,7 +2,7 @@
 #include "tufty.h"
 
 static void
-WriteFacingBitmapsDirpathToBuffer(player *pPlayer, facing_bitmaps *pFacingBitmaps, char *Buffer)
+WriteFacingBitmapsDirPathToBuffer(player *pPlayer, facing_bitmaps *pFacingBitmaps, char *Buffer)
 {
     // Subtract address of start of array containing all the facing bitmaps from the 
     //      address of this particular facing bitmaps array to determine which
@@ -54,7 +54,7 @@ static void
 ActuallyLoadBitmap(meta_bitmap *pIt)
 {
     assert(pIt->IsPresent());
-    ReadFileInto(pIt->Filepath, (u32)pIt->Bitmap.Buffer.Size, pIt->Bitmap.Buffer.Data);
+    ReadFileInto(pIt->FilePath, (u32)pIt->Bitmap.Buffer.Size, pIt->Bitmap.Buffer.Data);
     bitmap *pBmp = &pIt->Bitmap;
     ParseBitmapHeader_(pBmp);
     for (int Y = 0; Y < (int)((f32)pBmp->Height * 0.5f); ++Y) {
@@ -64,7 +64,7 @@ ActuallyLoadBitmap(meta_bitmap *pIt)
             XorSwapU32(Higher, Lower);
         }
     }
-    pIt->ReloadState.LastWriteTime = GetFileWriteTime(pIt->Filepath);
+    pIt->ReloadState.LastWriteTime = GetFileWriteTime(pIt->FilePath);
 }
 
 static reload_state
@@ -101,10 +101,10 @@ ReloadBitmapIfChanged(arr_meta_bitmap *pMetaBitmaps, int Slot)
 {
     meta_bitmap *pIt = pMetaBitmaps->Get(Slot);
     if (!pMetaBitmaps->IsNilBitmap(pIt) && pIt->IsPresent()) {
-        u64 OsWriteTime = GetFileWriteTime(pIt->Filepath);
+        u64 OsWriteTime = GetFileWriteTime(pIt->FilePath);
         pIt->ReloadState = GetUpdatedReloadState(OsWriteTime, pIt->ReloadState);
         if (pIt->ReloadState.WaitState == READY_TO_RELOAD) {
-            mem_idx NewBitmapSize = GetFileSize(pIt->Filepath);
+            mem_idx NewBitmapSize = GetFileSize(pIt->FilePath);
             bitmap *pItsBitmap = &pIt->Bitmap;
             if (NewBitmapSize != pItsBitmap->Buffer.Size) {
                 pItsBitmap->Buffer.Data = PushArray(&pMetaBitmaps->PixelsArena, u8, NewBitmapSize);
@@ -116,36 +116,36 @@ ReloadBitmapIfChanged(arr_meta_bitmap *pMetaBitmaps, int Slot)
 }
 
 static found_filepath *
-MakeOsFilepathsList(arena *pTransArena, buffer OsFilenames, int NumFilesFound, char *Dirname)
+MakeOsFilePathsList(arena *pTransArena, buffer OsFileNames, int NumFilesFound, char *DirName)
 {
     // difference between "filenames", which are relative to the dir we passed to the OS, and "filepath",
     //      which is the path we constructed by appending the filename the OS gave us onto the end of a path,
     //      e.g., "tiles/flower.bmp": tiles is the dirname, flower is the filename, tiles/flower.bmp is a filepath
 
-    found_filepath *pFoundFilepaths = PushArray(pTransArena, found_filepath, (size_t)NumFilesFound);
-    char *pOsFilenamesCursor = (char *)OsFilenames.Data;
-    found_filepath *pFoundFilepathsCursor = pFoundFilepaths;
-    for (int NthOsFilename = 0;
-         NthOsFilename < NumFilesFound;
-         ++NthOsFilename)
+    found_filepath *pFoundFilePaths = PushArray(pTransArena, found_filepath, (size_t)NumFilesFound);
+    char *pOsFileNamesCursor = (char *)OsFileNames.Data;
+    found_filepath *pFoundFilePathsCursor = pFoundFilePaths;
+    for (int NthOsFileName = 0;
+         NthOsFileName < NumFilesFound;
+         ++NthOsFileName)
     {
-        snprintf(pFoundFilepathsCursor->Filepath, gNullStringLen, "%s/%s", Dirname, pOsFilenamesCursor);
-        ++pFoundFilepathsCursor;
-        mem_idx FoundFilenameLen = strlen(pOsFilenamesCursor);
-        ++FoundFilenameLen; // null terminator
-        pOsFilenamesCursor += FoundFilenameLen;
+        snprintf(pFoundFilePathsCursor->FilePath, gNullStringLen, "%s/%s", DirName, pOsFileNamesCursor);
+        ++pFoundFilePathsCursor;
+        mem_idx FoundFileNameLen = strlen(pOsFileNamesCursor);
+        ++FoundFileNameLen; // null terminator
+        pOsFileNamesCursor += FoundFileNameLen;
     }
 
-    return pFoundFilepaths;
+    return pFoundFilePaths;
 }
 
 static void
 UpdateBitmapList(meta_bitmap *pMetaBitmapsList, 
-                 int BitmapArrayLen, found_filepath *pOsFilepaths,
-                 int NumOsFilepaths)
+                 int BitmapArrayLen, found_filepath *pOsFilePaths,
+                 int NumOsFilePaths)
 {
     // This function compares the filepaths we have in memory with the new filepaths 
-    //      passed back by the OS (hereafter "OsFilepaths"). Any OsFilepaths
+    //      passed back by the OS (hereafter "OsFilePaths"). Any OsFilePaths
     //      that are already in memory are marked LoadedYet = true. Any
     //      that aren't in memory yet are appended on to the end of the list.
     int NumLoaded = 0;
@@ -156,14 +156,14 @@ UpdateBitmapList(meta_bitmap *pMetaBitmapsList,
          ++Slot)
     {
         meta_bitmap *It = pMetaBitmapsList + Slot;
-        if (strlen(It->Filepath) > 0) 
+        if (strlen(It->FilePath) > 0) 
         {
-            for (int NthFoundFilepath = 0;
-                 NthFoundFilepath < NumOsFilepaths;
-                 ++NthFoundFilepath)
+            for (int NthFoundFilePath = 0;
+                 NthFoundFilePath < NumOsFilePaths;
+                 ++NthFoundFilePath)
             {
-                found_filepath *pCompareWith = pOsFilepaths + NthFoundFilepath;
-                if (strncmp(It->Filepath, pCompareWith->Filepath, gNullStringLen) == 0)
+                found_filepath *pCompareWith = pOsFilePaths + NthFoundFilePath;
+                if (strncmp(It->FilePath, pCompareWith->FilePath, gNullStringLen) == 0)
                 {
                     pCompareWith->LoadedYet = true;
                     break;
@@ -172,23 +172,23 @@ UpdateBitmapList(meta_bitmap *pMetaBitmapsList,
         }
     }
 
-    for (int NthFoundFilepath = 0;
-         NthFoundFilepath < NumOsFilepaths;
-         ++NthFoundFilepath)
+    for (int NthFoundFilePath = 0;
+         NthFoundFilePath < NumOsFilePaths;
+         ++NthFoundFilePath)
     {
-        found_filepath *pCheckIfLoaded = pOsFilepaths + NthFoundFilepath;
-        if (pCheckIfLoaded->LoadedYet == false) // If an OsFilepath
+        found_filepath *pCheckIfLoaded = pOsFilePaths + NthFoundFilePath;
+        if (pCheckIfLoaded->LoadedYet == false) // If an OsFilePath
         {
             for (int Slot = 1;
                  Slot <= BitmapArrayLen;
                  ++Slot)
             {
                 meta_bitmap *pThisMetaBitmap = pMetaBitmapsList + Slot;
-                if (strlen(pThisMetaBitmap->Filepath) == 0)
+                if (strlen(pThisMetaBitmap->FilePath) == 0)
                 {
-                    mem_idx FilepathLen = strlen(pCheckIfLoaded->Filepath);
-                    // FilepathLen+1 below because of null terminator
-                    snprintf(pThisMetaBitmap->Filepath, FilepathLen+1, "%s", pCheckIfLoaded->Filepath);
+                    mem_idx FilePathLen = strlen(pCheckIfLoaded->FilePath);
+                    // FilePathLen+1 below because of null terminator
+                    snprintf(pThisMetaBitmap->FilePath, FilePathLen+1, "%s", pCheckIfLoaded->FilePath);
                     pCheckIfLoaded->LoadedYet = true;
                     break;
                 }
@@ -204,13 +204,13 @@ LoadTileBitmapsDir(tilemap *pTilemap, arena *pTransArena)
     ResetArena(&pTileTypes->PixelsArena);
 
     // Clear bitmap structs in tile types array
-    pTileTypes->ClearButLeaveFilepaths();
+    pTileTypes->ClearButLeaveFilePaths();
 
-    buffer OsFilenames;
-    OsFilenames.Size = pTileTypes->Capacity * gNullStringLen;
-    OsFilenames.Data = PushArray(pTransArena, u8, OsFilenames.Size);
+    buffer OsFileNames;
+    OsFileNames.Size = pTileTypes->Capacity * gNullStringLen;
+    OsFileNames.Data = PushArray(pTransArena, u8, OsFileNames.Size);
     int NumFilesFound = 0;
-    GetListOfDirContents(&OsFilenames, "tiles", &NumFilesFound);
+    GetListOfDirContents(&OsFileNames, "tiles", &NumFilesFound);
 
     if (NumFilesFound >= pTileTypes->Capacity) {
         assert(!"Too many tile types");
@@ -219,8 +219,8 @@ LoadTileBitmapsDir(tilemap *pTilemap, arena *pTransArena)
         return;
     }
 
-    found_filepath *pOsFilepaths = MakeOsFilepathsList(pTransArena, OsFilenames, NumFilesFound, "tiles");
-    pTileTypes->UpdateBitmapList(pOsFilepaths, NumFilesFound);
+    found_filepath *pOsFilePaths = MakeOsFilePathsList(pTransArena, OsFileNames, NumFilesFound, "tiles");
+    pTileTypes->UpdateBitmapList(pOsFilePaths, NumFilesFound);
 
     for (int Slot = 0; Slot < pTileTypes->Capacity; ++Slot) {
         meta_bitmap *pIt = pTileTypes->Get(Slot);
@@ -379,7 +379,7 @@ CountBitmaps(meta_bitmap *pMetaBitmapsList, mem_idx ListLen)
          Slot <= ListLen;
          ++Slot)
     {
-        if (strlen(pMetaBitmapsList[Slot].Filepath) > 0)
+        if (strlen(pMetaBitmapsList[Slot].FilePath) > 0)
         {
             ++Count;
         }

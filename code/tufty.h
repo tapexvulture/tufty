@@ -44,7 +44,7 @@ static debug_platform_get_file_write_time *GetFileWriteTime;
 static debug_platform_get_dir_write_time *GetDirWriteTime;
 static debug_platform_get_list_of_dir_contents *GetListOfDirContents;
 static debug_platform_read_file_into *ReadFileInto;
-static debug_platform_get_file_path_from_dialog *GetFilepathFromDialog;
+static debug_platform_get_file_path_from_dialog *GetFilePathFromDialog;
 static debug_output *DebugOutput;
 static debug_read_cpu_timer *ReadCpuTimer;
 
@@ -209,14 +209,14 @@ WriteFormatStringToBuffer(char *pBuf, int BufSize, const char *pFormat, va_list 
 
 struct meta_bitmap
 {
-    char Filepath[gNullStringLen];
+    char FilePath[gNullStringLen];
     reload_state ReloadState;
     bitmap Bitmap;
 
     bool 
     IsEmpty(void) 
     {
-        if (Filepath[0] == 0) {
+        if (FilePath[0] == 0) {
             return(true);
         }
         else {
@@ -227,7 +227,7 @@ struct meta_bitmap
     bool 
     IsMissing(void) 
     {
-        if (Filepath[0] != 0 && Bitmap.Buffer.Size == 0) {
+        if (FilePath[0] != 0 && Bitmap.Buffer.Size == 0) {
             return(true);
         }
         else {
@@ -238,7 +238,7 @@ struct meta_bitmap
     bool 
     IsPresent(void) 
     {
-        if (Filepath[0] != 0 && Bitmap.Buffer.Size > 0 && Bitmap.Buffer.Data) {
+        if (FilePath[0] != 0 && Bitmap.Buffer.Size > 0 && Bitmap.Buffer.Data) {
             return(true);
         }
         else {
@@ -250,12 +250,12 @@ struct meta_bitmap
 
 struct found_filepath
 {
-    char Filepath[gNullStringLen];
+    char FilePath[gNullStringLen];
     b32 LoadedYet;
 };
 
 b32
-DoFilepathsMatch(char *A, char *B) {
+DoFilePathsMatch(char *A, char *B) {
     if(strncmp(A, B, gNullStringLen) == 0) {
         return(true);
     }
@@ -272,7 +272,7 @@ struct arr_meta_bitmap
     arena PixelsArena;
 
     int 
-    Add(char *AddFilepath)
+    Add(char *AddFilePath)
     {
         int Slot = 0;
         if (NextEmptySlot < Capacity) {
@@ -280,7 +280,7 @@ struct arr_meta_bitmap
         }
         if (Slot) {
             Data[Slot] = {};
-            snprintf(Data[Slot].Filepath, strlen(AddFilepath)+1, "%s", AddFilepath);
+            snprintf(Data[Slot].FilePath, strlen(AddFilePath)+1, "%s", AddFilePath);
             return Slot;
         } 
         else {
@@ -308,11 +308,11 @@ struct arr_meta_bitmap
     }
 
     int
-    FindByFilepath(char *SearchFilepath)
+    FindByFilePath(char *SearchFilePath)
     {
-        if(SearchFilepath[0] != 0) {
+        if(SearchFilePath[0] != 0) {
             for(int Idx = 1; Idx < Capacity; ++Idx) {
-                if(DoFilepathsMatch(Data[Idx].Filepath, SearchFilepath)) {
+                if(DoFilePathsMatch(Data[Idx].FilePath, SearchFilePath)) {
                     return(Idx);
                 }
             }
@@ -342,7 +342,7 @@ struct arr_meta_bitmap
     }
 
     void
-    ClearButLeaveFilepaths(void) 
+    ClearButLeaveFilePaths(void) 
     {
         for (int Slot = 1; Slot < Capacity; ++Slot) {
             Data[Slot].ReloadState.LastWriteTime = 0;
@@ -353,30 +353,30 @@ struct arr_meta_bitmap
     }
 
     void
-    UpdateBitmapList(found_filepath *pOsFilepaths, int NumOsFilepaths)
+    UpdateBitmapList(found_filepath *pOsFilePaths, int NumOsFilePaths)
     {
         // Identify filepaths whose bitmaps were previously in the game, and are still in the game.
         //      If so, found_filepath->LoadedYet = true, and we don't add this bitmap
         //      to the array in the list below
         for (int Slot = 1; Slot < Capacity; ++Slot) {
-            for (int OsIdx = 0; OsIdx < NumOsFilepaths; ++OsIdx) {
-                if (DoFilepathsMatch(Data[Slot].Filepath, pOsFilepaths[OsIdx].Filepath)) {
-                    pOsFilepaths[OsIdx].LoadedYet = true;
+            for (int OsIdx = 0; OsIdx < NumOsFilePaths; ++OsIdx) {
+                if (DoFilePathsMatch(Data[Slot].FilePath, pOsFilePaths[OsIdx].FilePath)) {
+                    pOsFilePaths[OsIdx].LoadedYet = true;
                     break;
                 }
             }
         }
 
-            // Add any OsFilepaths that were not in the game yet to the list
-        for (int OsIdx = 0; OsIdx < NumOsFilepaths; ++OsIdx) {
-            if (!pOsFilepaths[OsIdx].LoadedYet) {
-                int AddedIdx = Add(pOsFilepaths[OsIdx].Filepath);
+            // Add any OsFilePaths that were not in the game yet to the list
+        for (int OsIdx = 0; OsIdx < NumOsFilePaths; ++OsIdx) {
+            if (!pOsFilePaths[OsIdx].LoadedYet) {
+                int AddedIdx = Add(pOsFilePaths[OsIdx].FilePath);
                 if(AddedIdx == 0) {
-                    DebugOutput("Error: In %s, couldn't add OSFilepath %s because would have \
-                                overflowed bitmaps list", __func__, pOsFilepaths[OsIdx].Filepath);
+                    DebugOutput("Error: In %s, couldn't add OSFilePath %s because would have \
+                                overflowed bitmaps list", __func__, pOsFilePaths[OsIdx].FilePath);
                 }
                 else {
-                    pOsFilepaths->LoadedYet = true;
+                    pOsFilePaths->LoadedYet = true;
                 }
             }
         }
@@ -388,7 +388,7 @@ struct arr_meta_bitmap
         for (int Slot = 0; Slot < Capacity; ++Slot) {
             meta_bitmap *pIt = Get(Slot);
             if (!pIt->IsEmpty()) {
-                mem_idx Size = GetFileSize(pIt->Filepath);
+                mem_idx Size = GetFileSize(pIt->FilePath);
                 if (Size) {
                     pIt->Bitmap.Buffer.Size = Size;
                     pIt->Bitmap.Buffer.Data = PushArray(&PixelsArena, u8, Size);
@@ -459,7 +459,7 @@ struct saved_project
 {
     char MagicNumber[4];
     int NumTileTypes;
-    mem_idx TileTypeFilepathsOffset;
+    mem_idx TileTypeFilePathsOffset;
     mem_idx TileValuesOffset;
 };
 #pragma pack(pop)
@@ -505,7 +505,7 @@ struct facing_bitmaps
 
 struct animation
 {
-    char Filepath[gNullStringLen];
+    char FilePath[gNullStringLen];
     bitmap Cels[gMaxAnimationCels];
     int MsForCels[gMaxAnimationCels];
 };

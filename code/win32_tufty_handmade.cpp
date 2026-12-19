@@ -237,7 +237,7 @@ DEBUG_PLATFORM_GET_FILE_SIZE(DEBUGPlatformGetFileSize)
 {
     mem_idx Result = 0;
     struct __stat64 Stat;
-    if(_stat64(pFilepath, &Stat) == -1)
+    if(_stat64(pFilePath, &Stat) == -1)
     {
         return(Result);
     }
@@ -258,7 +258,7 @@ DEBUG_PLATFORM_READ_ENTIRE_FILE(DEBUGPlatformReadEntireFile)
 {
     debug_read_file_result Result = {};
     
-    HANDLE FileHandle = CreateFileA(pFilename, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+    HANDLE FileHandle = CreateFileA(pFileName, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
     if(FileHandle != INVALID_HANDLE_VALUE)
     {
         LARGE_INTEGER FileSize;
@@ -305,12 +305,12 @@ DEBUG_PLATFORM_READ_ENTIRE_FILE(DEBUGPlatformReadEntireFile)
     return(Result);
 }
 
-/* #define DEBUG_PLATFORM_WRITE_ENTIRE_FILE(name) mem_idx name(char *pFilepath, mem_idx BufferSize, void *pWriteHere) */
+/* #define DEBUG_PLATFORM_WRITE_ENTIRE_FILE(name) mem_idx name(char *pFilePath, mem_idx BufferSize, void *pWriteHere) */
 DEBUG_PLATFORM_WRITE_ENTIRE_FILE(DEBUGPlatformWriteEntireFile)
 {
     mem_idx BytesWritten = 0;
     
-    HANDLE FileHandle = CreateFileA(pFilepath, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
+    HANDLE FileHandle = CreateFileA(pFilePath, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
     if(FileHandle == INVALID_HANDLE_VALUE)
     {
         return(BytesWritten);
@@ -322,11 +322,11 @@ DEBUG_PLATFORM_WRITE_ENTIRE_FILE(DEBUGPlatformWriteEntireFile)
     return(BytesWritten);
 }
 
-// #define DEBUG_PLATFORM_GET_FILE_WRITE_TIME(name) u64 name(char *Filename)
+// #define DEBUG_PLATFORM_GET_FILE_WRITE_TIME(name) u64 name(char *FileName)
 DEBUG_PLATFORM_GET_FILE_WRITE_TIME(DEBUGPlatformGetFileWriteTime)
 {
     u64 Result = 0;
-    HANDLE Handle = CreateFileA(pFilename,
+    HANDLE Handle = CreateFileA(pFileName,
                                 GENERIC_READ,
                                 FILE_SHARE_READ|FILE_SHARE_WRITE,
                                 0,
@@ -351,11 +351,11 @@ DEBUG_PLATFORM_GET_FILE_WRITE_TIME(DEBUGPlatformGetFileWriteTime)
     return(Result);
 }
 
-// #define DEBUG_PLATFORM_READ_FILE_INTO(name) mem_idx name(char *Filepath, u32 DestSize, void *Dest)
+// #define DEBUG_PLATFORM_READ_FILE_INTO(name) mem_idx name(char *FilePath, u32 DestSize, void *Dest)
 DEBUG_PLATFORM_READ_FILE_INTO(DEBUGPlatformReadFileInto)
 {
     u32 Result = 0;
-    HANDLE FileHandle = CreateFileA(pFilepath, // lpFileName
+    HANDLE FileHandle = CreateFileA(pFilePath, // lpFileName
                                     GENERIC_READ, // dwDesiredAccess
                                     FILE_SHARE_READ, // dwShareMode
                                     0, // lpSecurityAttributes, optional
@@ -389,11 +389,11 @@ DEBUG_PLATFORM_READ_FILE_INTO(DEBUGPlatformReadFileInto)
 }
 
 
-// DEBUG_PLATFORM_GET_DIR_WRITE_TIME(name) u64 name(char *Dirname)
+// DEBUG_PLATFORM_GET_DIR_WRITE_TIME(name) u64 name(char *DirName)
 DEBUG_PLATFORM_GET_DIR_WRITE_TIME(DEBUGPlatformGetDirWriteTime)
 {
     u64 Result = 0;
-    HANDLE DirHandle = CreateFileA(pDirname,
+    HANDLE DirHandle = CreateFileA(pDirName,
                                    FILE_READ_ATTRIBUTES,
                                    FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
                                    0,
@@ -416,7 +416,7 @@ DEBUG_PLATFORM_GET_DIR_WRITE_TIME(DEBUGPlatformGetDirWriteTime)
     return(Result);
 }
 
-// #define DEBUG_PLATFORM_GET_LIST_OF_DIR_CONTENTS(name) void name(buffer *GamePackedFilenames, char *DirName, u32 *NumFilesFound)
+// #define DEBUG_PLATFORM_GET_LIST_OF_DIR_CONTENTS(name) void name(buffer *GamePackedFileNames, char *DirName, u32 *NumFilesFound)
 DEBUG_PLATFORM_GET_LIST_OF_DIR_CONTENTS(DEBUGPlatformGetListOfDirContents)
 {
     WIN32_FIND_DATAA FindData = {};
@@ -448,7 +448,7 @@ DEBUG_PLATFORM_GET_LIST_OF_DIR_CONTENTS(DEBUGPlatformGetListOfDirContents)
         return;
     }
 
-    u8 *pGameCursor = pGamePackedFilenames->Data;
+    u8 *pGameCursor = pGamePackedFileNames->Data;
     b32 KeepSearching = true;
     while(KeepSearching)
     {
@@ -462,13 +462,13 @@ DEBUG_PLATFORM_GET_LIST_OF_DIR_CONTENTS(DEBUGPlatformGetListOfDirContents)
         {
             while(*pWin32Cursor)
             {
-                if(pGameCursor+1 < pGamePackedFilenames->Data + pGamePackedFilenames->Size)
+                if(pGameCursor+1 < pGamePackedFileNames->Data + pGamePackedFileNames->Size)
                 {
                     *pGameCursor++ = *pWin32Cursor++;
                 }
                 else
                 {
-                    // This means we were about to overrun GamePackedFilenamesArray
+                    // This means we were about to overrun GamePackedFileNamesArray
                     *pNumFilesFound = 0;
                     FindClose(SearchHandle);
                     return;
@@ -487,7 +487,7 @@ static void
 Win32ProcessPendingMessages(win32_state *State, game_controller_input *KeyboardController, dev_keys *DevKeys, game_mouse_input *Mouse);
 
 // #define DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(name) int name(char *Dest, int DestSize, b32 IsSave)
-DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(DEBUGPlatformGetFilepathFromDialog)
+DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(DEBUGPlatformGetFilePathFromDialog)
 {
     // The purpose of this global is to ignore any keyboard messages that appear in our MainWindowCallback function,
     //      which will happen as we press keys while interacting with the file dialog, since the
@@ -501,24 +501,24 @@ DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(DEBUGPlatformGetFilepathFromDialog)
     //      AS, 9.17.26
     GlobalDialogWasOpen = true;
 
-    OPENFILENAMEA Filename = {};
-    Filename.lStructSize = sizeof(OPENFILENAMEA);
-    Filename.hwndOwner = GlobalWindow;
-    Filename.lpstrFile = pDest;
-    Filename.nMaxFile = DestSize;
-    Filename.lpstrFilter = "Tufty project (.tufty)\0*.tufty\0All files\0*.*\0\0";
-    Filename.lpstrDefExt = ".tufty";
-    Filename.Flags = OFN_OVERWRITEPROMPT|OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
+    OPENFILENAMEA FileName = {};
+    FileName.lStructSize = sizeof(OPENFILENAMEA);
+    FileName.hwndOwner = GlobalWindow;
+    FileName.lpstrFile = pDest;
+    FileName.nMaxFile = DestSize;
+    FileName.lpstrFilter = "Tufty project (.tufty)\0*.tufty\0All files\0*.*\0\0";
+    FileName.lpstrDefExt = ".tufty";
+    FileName.Flags = OFN_OVERWRITEPROMPT|OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
 
     int Result = 0;
     Win32ProcessPendingMessages(GlobalWin32State, GlobalKeyboardController, GlobalDevKeys, GlobalMouse);
     if(IsSave)
     {
-        Result = GetSaveFileNameA(&Filename);
+        Result = GetSaveFileNameA(&FileName);
     }
     else
     {
-        Result = GetOpenFileNameA(&Filename);
+        Result = GetOpenFileNameA(&FileName);
     }
 
     // It might be the case that a key got stuck in an EndedDown state in the process of
@@ -531,12 +531,12 @@ DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(DEBUGPlatformGetFilepathFromDialog)
 }
 
 inline FILETIME
-Win32GetLastWriteTime(char *Filename)
+Win32GetLastWriteTime(char *FileName)
 {
     FILETIME LastWriteTime = {};
 
     WIN32_FILE_ATTRIBUTE_DATA Data;
-    if(GetFileAttributesEx(Filename, GetFileExInfoStandard, &Data))
+    if(GetFileAttributesEx(FileName, GetFileExInfoStandard, &Data))
     {
         LastWriteTime = Data.ftLastWriteTime;
     }
@@ -1411,7 +1411,7 @@ WinMain(HINSTANCE Instance,
             GameMemory.fpDEBUGPlatformGetFileWriteTime = DEBUGPlatformGetFileWriteTime;
             GameMemory.fpDEBUGPlatformGetDirWriteTime = DEBUGPlatformGetDirWriteTime;
             GameMemory.fpDEBUGPlatformGetListOfDirContents = DEBUGPlatformGetListOfDirContents;
-            GameMemory.fpDEBUGPlatformGetFilepathFromDialog = DEBUGPlatformGetFilepathFromDialog;
+            GameMemory.fpDEBUGPlatformGetFilePathFromDialog = DEBUGPlatformGetFilePathFromDialog;
             GameMemory.fpDebugOutput = DebugOutput;
             GameMemory.fpDEBUGReadCpuTimer = ReadCpuTimer;
 

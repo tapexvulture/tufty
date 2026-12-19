@@ -8,16 +8,16 @@
 
 #define MAX_ZOOM_STEPS_FROM_ZERO 2
 
-// DEBUG_PLATFORM_GET_FILE_SIZE(name) u32 name(char *Filename)
+// DEBUG_PLATFORM_GET_FILE_SIZE(name) u32 name(char *FileName)
 // DEBUG_PLATFORM_FREE_FILE_MEMORY(name) void name(void *Memory)
-// DEBUG_PLATFORM_READ_ENTIRE_FILE(name) debug_read_file_result name(char *Filename)
-// DEBUG_PLATFORM_WRITE_ENTIRE_FILE(name) b32 name(char *Filename, u33 MemorySize, void *Memory)
-// DEBUG_PLATFORM_GET_FILE_WRITE_TIME(name) u64 name(char *Filename)
+// DEBUG_PLATFORM_READ_ENTIRE_FILE(name) debug_read_file_result name(char *FileName)
+// DEBUG_PLATFORM_WRITE_ENTIRE_FILE(name) b32 name(char *FileName, u33 MemorySize, void *Memory)
+// DEBUG_PLATFORM_GET_FILE_WRITE_TIME(name) u64 name(char *FileName)
 // DEBUG_PLATFORM_GET_DIR_WRITE_TIME(name) u64 name(char *SubDirName)
-// DEBUG_PLATFORM_GET_LIST_OF_DIR_CONTENTS(name) void name(buffer *GamePackedFilenames, char *SubDirName, int *NumFilesFound)
+// DEBUG_PLATFORM_GET_LIST_OF_DIR_CONTENTS(name) void name(buffer *GamePackedFileNames, char *SubDirName, int *NumFilesFound)
 //
 // returns either the number of bytes read, or 0 if the file was missing, too big, or locked
-// DEBUG_PLATFORM_READ_FILE_INTO(name) u32 name(char *Filename, u32 DestSize, void *Dest)
+// DEBUG_PLATFORM_READ_FILE_INTO(name) u32 name(char *FileName, u32 DestSize, void *Dest)
 //
 // IsSave = true if saving, false if loading
 // #define DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(name) int name(char *Dest, int DestSize, b32 IsSave)
@@ -288,7 +288,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     GetDirWriteTime = pMemory->fpDEBUGPlatformGetDirWriteTime;
     GetListOfDirContents = pMemory->fpDEBUGPlatformGetListOfDirContents;
     ReadFileInto = pMemory->fpDEBUGPlatformReadFileInto;
-    GetFilepathFromDialog = pMemory->fpDEBUGPlatformGetFilepathFromDialog;
+    GetFilePathFromDialog = pMemory->fpDEBUGPlatformGetFilePathFromDialog;
     DebugOutput = pMemory->fpDebugOutput;
     ReadCpuTimer = pMemory->fpDEBUGReadCpuTimer;
 
@@ -307,10 +307,10 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
         // Fail bitmaps arena which right now only contains bagel
         InitSubArena(&pGameState->FailBitmapsArena, pWorldArena, Megabytes(1));
-        char *BagelFilepath = "bagel1.bmp";
+        char *BagelFilePath = "bagel1.bmp";
         pGameState->pBagel = PushStruct(&pGameState->FailBitmapsArena, meta_bitmap);
-        snprintf(pGameState->pBagel->Filepath, sizeof(pGameState->pBagel->Filepath), "%s", BagelFilepath);
-        mem_idx BagelSize = GetFileSize(pGameState->pBagel->Filepath);
+        snprintf(pGameState->pBagel->FilePath, sizeof(pGameState->pBagel->FilePath), "%s", BagelFilePath);
+        mem_idx BagelSize = GetFileSize(pGameState->pBagel->FilePath);
         if (BagelSize) {
             pGameState->pBagel->Bitmap.Buffer.Size = BagelSize;
             pGameState->pBagel->Bitmap.Buffer.Data = PushArray(&pGameState->FailBitmapsArena, u8, BagelSize);

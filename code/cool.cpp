@@ -82,16 +82,16 @@ LoadPlayerBitmapsDir(player *pPlayer, facing_bitmaps *pFacingBitmaps, arena *pTr
     // Clear bitmap structs in meta bitmaps but leave the filepaths so that bitmaps
     //      staying in the game retain their array indices and therefore tile
     //      values referring to those indices don't get messed up
-    pMetaBitmaps->ClearButLeaveFilepaths();
+    pMetaBitmaps->ClearButLeaveFilePaths();
 
-    char FacingDirpath[gNullStringLen];
-    WriteFacingBitmapsDirpathToBuffer(pPlayer, pFacingBitmaps, FacingDirpath);
+    char FacingDirPath[gNullStringLen];
+    WriteFacingBitmapsDirPathToBuffer(pPlayer, pFacingBitmaps, FacingDirPath);
 
-    buffer OsFilenames;
-    OsFilenames.Size = pFacingBitmaps-> * gNullStringLen;
-    OsFilenames.Data = PushArray(pTransArena, u8, OsFilenames.Size);
+    buffer OsFileNames;
+    OsFileNames.Size = pFacingBitmaps-> * gNullStringLen;
+    OsFileNames.Data = PushArray(pTransArena, u8, OsFileNames.Size);
     int NumFilesFound = 0;
-    GetListOfDirContents(&OsFilenames, FacingDirpath, &NumFilesFound);
+    GetListOfDirContents(&OsFileNames, FacingDirPath, &NumFilesFound);
 
     // If we found no bitmaps or too many, just return
     if ((NumFilesFound >= MAX_FACING_BITMAPS) || (NumFilesFound == 0))
@@ -99,8 +99,8 @@ LoadPlayerBitmapsDir(player *pPlayer, facing_bitmaps *pFacingBitmaps, arena *pTr
         return;
     }
 
-    found_filepath *pOsFilepaths = MakeOsFilepathsList(pTransArena, OsFilenames, NumFilesFound, FacingDirpath);
-    pMetaBitmaps->UpdateBitmapList(pOsFilepaths, NumFilesFound);
+    found_filepath *pOsFilePaths = MakeOsFilePathsList(pTransArena, OsFileNames, NumFilesFound, FacingDirPath);
+    pMetaBitmaps->UpdateBitmapList(pOsFilePaths, NumFilesFound);
 
     for (int Slot = 0; Slot < pMetaBitmaps->Capacity; ++Slot) {
         meta_bitmap *pIt = pMetaBitmaps->Get(Slot);
@@ -109,7 +109,7 @@ LoadPlayerBitmapsDir(player *pPlayer, facing_bitmaps *pFacingBitmaps, arena *pTr
         }
     }
 
-    pFacingBitmaps->ReloadState.LastWriteTime = GetDirWriteTime(FacingDirpath);
+    pFacingBitmaps->ReloadState.LastWriteTime = GetDirWriteTime(FacingDirPath);
 }
 
 // Possibly revive this later but do not use in its current form; it
@@ -247,7 +247,7 @@ DrawPlayerEditor(bitmap *pDestBitmap, game_state *pGameState, arena *pTransArena
         if (pCursorState->HoveredFrames >= 30) {
             meta_bitmap *pHoveredBitmap = 
                 GetPlayerMetaBitmapPointer(pPlayer, pMenuHovered->FacingIdx, pMenuHovered->Slot);
-            DrawFilepathTooltip(pDestBitmap, pTransArena, MouseCoords, pHoveredBitmap);
+            DrawFilePathTooltip(pDestBitmap, pTransArena, MouseCoords, pHoveredBitmap);
         }
     }
 

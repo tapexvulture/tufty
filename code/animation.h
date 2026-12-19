@@ -5,7 +5,7 @@ static b32
 IsAnimationSlotEmpty(const animation *pAnimation)
 {
     b32 Result = false;
-    if (strlen(pAnimation->Filepath) == 0) {
+    if (strlen(pAnimation->FilePath) == 0) {
         Result = true;
     }
     return Result;
@@ -26,7 +26,7 @@ GetNextFreeAnimationSlot(arr_animation *pArrAnimation)
 }
 
 static int
-LoadAnimation(arr_animation *pAnimationArray, const char *pFilepath)
+LoadAnimation(arr_animation *pAnimationArray, const char *pFilePath)
 {
     // terminology.
     //      An array of "Cels" comprises an "Animation". Cels are just bitmaps.
@@ -41,7 +41,7 @@ LoadAnimation(arr_animation *pAnimationArray, const char *pFilepath)
     int NextFreeSlot = GetNextFreeAnimationSlot(pAnimationArray); 
     if (NextFreeSlot == NIL) { return NIL; }
 
-    ase_t *pAseprite = cute_aseprite_load_from_file(pFilepath, NULL);
+    ase_t *pAseprite = cute_aseprite_load_from_file(pFilePath, NULL);
     if (pAseprite == nullptr) { 
         return NIL; 
     }
@@ -54,7 +54,7 @@ LoadAnimation(arr_animation *pAnimationArray, const char *pFilepath)
     int BytesPerPixel = 4; // if mode is ASE_MODE_RGBA, bpp == 4
 
     animation *pNewAnimation = pAnimationArray->Animations + NextFreeSlot;
-    strncpy(pNewAnimation->Filepath, pFilepath, gNullStringLen);
+    strncpy(pNewAnimation->FilePath, pFilePath, gNullStringLen);
 
     // Aseprite indexes from 0; we reserve 0 for NIL
     for (int AsepriteIdx = 0; AsepriteIdx < pAseprite->frame_count; ++AsepriteIdx) {
