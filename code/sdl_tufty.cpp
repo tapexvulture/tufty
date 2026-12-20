@@ -15,15 +15,21 @@
 #include <SDL3/SDL_loadso.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_messagebox.h>
+#include <SDL3/SDL_dialog.h>
+#include <SDL3/SDL_atomic.h>
 
 #include "tufty_platform.h"
 
 static PLATFORM_ASSERT_FAILED(SDLAssertFailed);
 static platform_assert_failed *fpAssertFailed = SDLAssertFailed;
 
-static b32 GlobalRunning;
-static b32 GlobalPause;
+static b32 gRunning;
+static b32 gPause;
 static SDL_Window *pgWindow;
+// The input the game is using this frame, so the file dialog can
+//      let go of held buttons after it closes
+static game_input *pgCurrentInput;
+static b32 gDialogWasOpen;
 
 static const int FramebufWidth = 1920;
 static const int FramebufHeight = 1080;
@@ -204,9 +210,132 @@ DEBUG_PLATFORM_GET_LIST_OF_DIR_CONTENTS(DEBUGPlatformGetListOfDirContents)
     *pNumFilesFound = Listing.Count;
 }
 
+static const SDL_DialogFileFilter gSaveFilters[] = { 
+    {"Tufty project (.tufty)", "tufty"} 
+};
+static const SDL_DialogFileFilter gLoadFilters[] = {
+    { "Tufty project (.tufty)", "tufty" },
+    { "All files", "*" },
+};
+
+struct sdl_dialog_result
+{
+    char *pDest;
+    int DestSize;
+    b32 GotPath;
+    // Set last, by the callback, which may run on another thread
+    SDL_AtomicInt Done;
+};
+
+static void SDLCALL
+SDLDialogCallback(void *pUserData, const char * const *ppFileList, int Filter)
+{
+    sdl_dialog_result *pResult = (sdl_dialog_result *)pUserData;
+
+    // ppFileList is 0 on error, and its first entry is 0 if the user
+    //      cancelled. Otherwise the first entry is the chosen path, 
+    //      which SDL frees after we return, so copy it out now.
+    b32 UserChose = ppFileList && ppFileList[0];
+    if (UserChose) {
+        int Len = SDL_snprintf(pResult->pDest, pResult->DestSize, "%s", ppFileList[0]);
+        pResult->GotPath = (Len < pResult->DestSize);
+    }
+
+    SDL_SetAtomicInt(&pResult->Done, 1);
+}
+
+// Adds ".tufty" to a save path that doesn't end with it; returns
+//      false if there's no room for it
+static b32
+SDLEnsureProjectExtension(char *pPath, int PathSize)
+{
+    const char *pExtension = ".tufty";
+    size_t PathLen = SDL_strlen(pPath);
+    size_t ExtensionLen = SDL_strlen(pExtension);
+
+    if (PathLen >= ExtensionLen) {
+        const char *pPathEnd = pPath + PathLen - ExtensionLen;
+        b32 HasExtension = (SDL_strcasecmp(pPathEnd, pExtension) == 0);
+        if (HasExtension) {
+            return true;
+        }
+    }
+
+    size_t BytesNeeded = PathLen + ExtensionLen + 1;
+    if (BytesNeeded > (size_t)PathSize) {
+        return false;
+    }
+
+    SDL_strlcat(pPath, pExtension, PathSize);
+    return true;
+}
+
+// Clear every button the game processes after a dialog was opened.
+// Handle situation where e.g. user opened save dialog
+//      with Ctrl+S, and the OS never got a key release message in
+//      the original window, because that release message went to
+//      the dialog that was opened with Ctrl+S instead. All mouse
+//      buttons are cleared, but mouse position is untouched by this.
+static void
+SDLClearHeldInput(game_input *pInput)
+{
+    game_controller_input *pKeyboard = GetController(pInput, 0);
+    *pKeyboard = {};
+    pKeyboard->IsConnected = true;
+
+    game_mouse_input *pMouse = &pInput->Mouse;
+    int MouseButtonCount = (int)ArrayCount(pMouse->Buttons);
+    for (int i = 0; i < MouseButtonCount; ++i) {
+        pMouse->Buttons[i] = {};
+    }
+
+    pInput->DevKeys = {};
+}
+
 DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(DEBUGPlatformGetFilePathFromDialog)
 {
-    return 0;
+    sdl_dialog_result Result = {};
+    Result.pDest = pDest;
+    Result.DestSize = (int)DestSize;
+
+    if (IsSave) {
+        int FilterCount = (int)ArrayCount(gSaveFilters);
+        SDL_ShowSaveFileDialog(SDLDialogCallback, &Result, pgWindow,
+                               gSaveFilters, FilterCount, 0);
+    }
+    else {
+        int FilterCount = (int)ArrayCount(gLoadFilters);
+        SDL_ShowOpenFileDialog(SDLDialogCallback, &Result, pgWindow,
+                               gLoadFilters, FilterCount, 0, false);
+    }
+
+    // SDL's dialogs return right away and report the choice later
+    //      through the callback. The game expects an answer now,
+    //      so wait here, pumping events, which the dialog needs in
+    //      order to run on some OSes.
+    while (SDL_GetAtomicInt(&Result.Done) == 0) {
+        SDL_PumpEvents();
+        SDL_Delay(10);
+    }
+
+    // Drop keyboard and mouse events that piled up while the dialog
+    //      was open (e.g., the Enter that confirmed it -- we don't
+    //      want that Enter keypress message passed to the game window) ...
+    SDL_FlushEvents(SDL_EVENT_KEY_DOWN, SDL_EVENT_MOUSE_WHEEL);
+    //      ... and let go of any held buttons (e.g. the game will still consider
+    //      Ctrl to be held if the user hit Ctrl+S to open the save dialog,
+    //      since it never received a corresponding key release message)
+    if (pgCurrentInput) {
+        SDLClearHeldInput(pgCurrentInput);
+    }
+    gDialogWasOpen = true;
+
+    b32 Succeeded = Result.GotPath;
+    if (Succeeded && IsSave) {
+        Succeeded = SDLEnsureProjectExtension(pDest, (int)DestSize);
+    }
+
+    return Succeeded;
 }
 
 PLATFORM_SHOW_MESSAGE_BOX(SDLShowMessageBox)
@@ -544,7 +673,7 @@ SDLProcessKey(SDL_Scancode Key, b32 IsDown,
 #if TUFTY_INTERNAL
     b32 PausePressed = (Key == SDL_SCANCODE_P) && IsDown;
     if (PausePressed) {
-        GlobalPause = !GlobalPause;
+        gPause = !gPause;
     }
 #endif
 }
@@ -703,8 +832,8 @@ main(int ArgCount, char **Args)
     u64 LastCounter = ReadCpuTimer();
 
     //@PlatformGameLoopBegin
-    GlobalRunning = true;
-    while (GlobalRunning) {
+    gRunning = true;
+    while (gRunning) {
         b32 ShouldReload = SDLShouldReloadGameCode(&Game, SourceGameCodePath, LockPath);
         if (ShouldReload) {
             SDLUnloadGameCode(&Game);
@@ -718,7 +847,7 @@ main(int ArgCount, char **Args)
         SDL_Event Event;
         while (SDL_PollEvent(&Event)) {
             if (Event.type == SDL_EVENT_QUIT) {
-                GlobalRunning = false;
+                gRunning = false;
             }
             else if (Event.type == SDL_EVENT_KEY_DOWN
                      || Event.type == SDL_EVENT_KEY_UP) {
@@ -739,10 +868,21 @@ main(int ArgCount, char **Args)
 
         SDLGetMouseFramebufPosition(pRenderer, &pNewInput->Mouse);
         
-        if (GlobalPause == false && Game.fpUpdateAndRender) {
+        if (gPause == false && Game.fpUpdateAndRender) {
             pNewInput->dtForFrame = TargetSecondsPerFrame;
             pNewInput->CpuTimerReading = ReadCpuTimer();
+
+            pgCurrentInput = pNewInput;
+
             Game.fpUpdateAndRender(&GameMemory, pNewInput, &Framebuf);
+
+            if (gDialogWasOpen) {
+                // This frame lasted as long as the dialog was open, so
+                //      restart the frame timer rather than report a 
+                //      multisecond frame
+                LastCounter = ReadCpuTimer();
+                gDialogWasOpen = false;
+            }
         }
 
         SDL_UpdateTexture(pTexture, NULL, Framebuf.pMemory, Framebuf.Pitch);

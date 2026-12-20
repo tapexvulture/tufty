@@ -297,8 +297,6 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     /************************* @InitBegin **************************/
     if (!pMemory->IsInitialized)
     {
-        Report("Report test: %d + %d = %d", 2, 2, 4);
-        Assert(2 + 2 == 5);
         // Seed random number generator
         pGameState->RandomSeries = SeedRandomSeries(pInput->CpuTimerReading);
 
