@@ -274,6 +274,8 @@ ReadCpuTimer(void)
     return Result;
 }
 
+static debug_read_cpu_timer *fpReadCpuTimer = ReadCpuTimer;
+
 static u64
 EstimateCpuTimerFreq(void)
 {

@@ -32,15 +32,11 @@ rem INCLUDE was just set by vcvarsall.bat: the Windows SDK + MSVC header folders
 pushd %BUILD%
 echo build mode: %MODE%
 if exist tufty.pdb del tufty.pdb
-if exist win32_tufty_handmade.pdb del win32_tufty_handmade.pdb
 echo WAITING FOR PDB > lock.tmp
 "%CLANGCL%" %CommonCompilerFlags% %OptFlag% %CODE%\tufty.cpp -LD /link /MAP:tufty.map %CommonLinkerFlags% /EXPORT:GameUpdateAndRender /EXPORT:GameGetSoundSamples /NOIMPLIB /NOEXP
 if %ERRORLEVEL% NEQ 0 (del lock.tmp & exit /b %ERRORLEVEL%)
 echo tufty.dll: compiled OK
 del lock.tmp
-"%CLANGCL%" %CommonCompilerFlags% %OptFlag% %CODE%\win32_tufty_handmade.cpp user32.lib gdi32.lib winmm.lib comdlg32.lib d3d11.lib dxguid.lib /link /MAP:win32_tufty_handmade.map %CommonLinkerFlags%
-if %ERRORLEVEL% NEQ 0 exit /b %ERRORLEVEL%
-echo win32_tufty_handmade.exe: compiled OK
 
 "%CLANGCL%" %CommonCompilerFlags% %OptFlag% /imsvc "%SDL%\include" %CODE%\sdl_tufty.cpp "%SDL%\lib\x64\SDL3.lib" /link /MAP:sdl_tufty.map %CommonLinkerFlags%
 if %ERRORLEVEL% NEQ 0 exit /b %ERRORLEVEL%
@@ -75,10 +71,10 @@ type analysis_tufty.txt
 findstr /c:"): warning:" analysis_tufty.txt > NUL
 if %ERRORLEVEL% EQU 0 (echo tufty.dll: static analysis found issues) else (echo tufty.dll: static analysis OK)
 
-"%CLANGCL%" %CommonCompilerFlags% --analyze %CODE%\win32_tufty_handmade.cpp > analysis_win32.txt 2>&1
-type analysis_win32.txt
-findstr /c:"): warning:" analysis_win32.txt > NUL
-if %ERRORLEVEL% EQU 0 (echo win32_tufty_handmade.exe: static analysis found issues) else (echo win32_tufty_handmade.exe: static analysis OK)
+"%CLANGCL%" %CommonCompilerFlags% /imsvc "%SDL%\include" --analyze %CODE%\sdl_tufty.cpp > analysis_sdl.txt 2>&1
+type analysis_sdl.txt
+findstr /c:"): warning:" analysis_sdl.txt > NUL
+if %ERRORLEVEL% EQU 0 (echo sdl_tufty.exe: static analysis found issues) else (echo sdl_tufty.exe: static analysis OK)
 
 :done
 popd

@@ -110,7 +110,7 @@ else
 
     # build_wsl.bat leaves its compiler flags and header-folder list in build/;
     # the shared helper turns them into compile_commands.json with WSL-style paths.
-    write_compile_commands_msvc "$BUILD" "$SCRIPT_DIR/tufty.cpp" "$SCRIPT_DIR/win32_tufty_handmade.cpp"
+    write_compile_commands_msvc "$BUILD" "$SCRIPT_DIR/tufty.cpp" "$SCRIPT_DIR/sdl_tufty.cpp"
 
     exit $STATUS
 fi
