@@ -17,6 +17,7 @@
 #include <SDL3/SDL_messagebox.h>
 #include <SDL3/SDL_dialog.h>
 #include <SDL3/SDL_atomic.h>
+#include <SDL3/SDL_audio.h>
 
 #include "tufty_platform.h"
 
@@ -731,7 +732,7 @@ main(int ArgCount, char **Args)
 
     u64 CpuTimerFreq = EstimateCpuTimerFreq();
 
-    bool InitOk = SDL_Init(SDL_INIT_VIDEO);
+    bool InitOk = SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO);
     Assert(InitOk && "SDL_Init failed");
 
     SDL_Window *pWindow = SDL_CreateWindow("Tufty", 
@@ -790,6 +791,38 @@ main(int ArgCount, char **Args)
         RefreshHz = pMode->refresh_rate;
     }
     f32 TargetSecondsPerFrame = 1.0f / RefreshHz;
+
+    SDL_AudioSpec AudioSpec = {};
+    AudioSpec.format = SDL_AUDIO_S16;
+    AudioSpec.channels = 2;
+    AudioSpec.freq = 48000;
+    SDL_AudioStream *pAudioStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, 
+                                                              &AudioSpec, 0, 0);
+
+    // Run the game even if no sound hardware detected, but at least log it
+    if (pAudioStream) {
+        SDL_ResumeAudioStreamDevice(pAudioStream);
+    }
+    else {
+        SDL_Log("no audio: %s", SDL_GetError());
+    }
+
+    // Here a "sample" is one left + right pair, which is what the
+    //      game's SampleCount counts
+    int BytesPerSample = sizeof(s16) * AudioSpec.channels;
+
+    // Allocate one second of room, which is way more than one frame will
+    //      ever need
+    int MaxSamples = AudioSpec.freq;
+    s16 *pSamples = (s16 *)SDL_calloc(MaxSamples, BytesPerSample);
+    Assert(pSamples && "audio sample buffer allocation failed");
+
+    // Keep about two frames' worth of sound queued: enough that one
+    //      slow frame doesn't run the queue dry and produce an artifact,
+    //      but little enough that sound isn't noticeably late
+    f32 TargetQueuedSeconds = 2.0f * TargetSecondsPerFrame;
+    int TargetQueuedSamples = (int)(TargetQueuedSeconds * AudioSpec.freq);
+    Assert(TargetQueuedSamples <= MaxSamples);
 
     game_memory GameMemory = {};
     GameMemory.PermanentStorageSize = Megabytes(64);
@@ -869,6 +902,21 @@ main(int ArgCount, char **Args)
         SDLGetMouseFramebufPosition(pRenderer, &pNewInput->Mouse);
         
         if (gPause == false && Game.fpUpdateAndRender) {
+            if (pAudioStream && Game.fpGetSoundSamples) {
+                int QueuedBytes = SDL_GetAudioStreamQueued(pAudioStream);
+                int QueuedSamples = QueuedBytes / BytesPerSample;
+                int SamplesToWrite = TargetQueuedSamples - QueuedSamples;
+                if (SamplesToWrite > 0) {
+                    game_sound_output_buffer SoundBuf = {};
+                    SoundBuf.SamplesPerSecond = AudioSpec.freq;
+                    SoundBuf.SampleCount = SamplesToWrite;
+                    SoundBuf.Samples = pSamples;
+                    Game.fpGetSoundSamples(&GameMemory, &SoundBuf);
+
+                    int BytesToWrite = SamplesToWrite * BytesPerSample;
+                    SDL_PutAudioStreamData(pAudioStream, pSamples, BytesToWrite);
+                }
+            }
             pNewInput->dtForFrame = TargetSecondsPerFrame;
             pNewInput->CpuTimerReading = ReadCpuTimer();
 
@@ -908,6 +956,8 @@ main(int ArgCount, char **Args)
     SDL_DestroyTexture(pTexture);
     SDL_DestroyRenderer(pRenderer);
     SDL_DestroyWindow(pWindow);
+    SDL_DestroyAudioStream(pAudioStream);
+    SDL_free(pSamples);
     SDL_Quit();
 
     return 0;

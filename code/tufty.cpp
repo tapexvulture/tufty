@@ -24,36 +24,28 @@
 //
 
 static void
-GameOutputSound(game_sound_output_buffer *SoundBuffer, int ToneHz)
+GameOutputSound(game_sound_output_buffer *pSoundBuf, int ToneHz)
 {
     s16 ToneVolume = 3000;
-    // NOTE(aaron): Dead code(?):
-        // int WavePeriod = SoundBuffer->SamplesPerSecond/ToneHz;
+    int WavePeriod = pSoundBuf->SamplesPerSecond / ToneHz;
 
-    s16 *SampleOut = SoundBuffer->Samples;
-    for (int SampleIdx = 0;
-        SampleIdx < SoundBuffer->SampleCount;
-        ++SampleIdx)
-    {
-#if 0
-        f32 SineValue = sinf(GameState->tSine);
-        s16 SampleValue = (s16)SineVavlue * ToneVolume;
-#else
-        s16 SampleValue = 0;
+    // temp audio test: compute where we are in the sine wave
+    static f32 tSine = 0.0f;
+    f32 tSineStep = TWO_PI / (f32)WavePeriod;
 
-        // To test with square wave:
-        // s16 SampleValue = ((SampleIdx / (WavePeriod/2)) %2) ? ToneVolume : -ToneVolume;
-#endif
-        *SampleOut++ = SampleValue;
-        *SampleOut++ = SampleValue;
-#if 0
-        GameState->tSine += 2.0f*Pi32*1.0f/(f32)WavePeriod;
+    s16 *pSampleOut = pSoundBuf->Samples;
+    for (int i = 0; i < pSoundBuf->SampleCount; ++i) {
+        f32 SineValue = sinf(tSine);
+        f32 Scaled = SineValue * ToneVolume;
+        s16 SampleValue = (s16)Scaled;
 
-        if (GameState->tSine > 2.0f*Pi32)
-        {
-            GameState->tSine -= 2.0f*Pi32;
+        *pSampleOut++ = SampleValue;
+        *pSampleOut++ = SampleValue;
+
+        tSine += tSineStep;
+        if (tSine > TWO_PI) {
+            tSine -= TWO_PI;
         }
-#endif
     }
 }
 
