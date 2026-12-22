@@ -198,7 +198,7 @@ UpdateBitmapList(meta_bitmap *pMetaBitmapsList,
 }
 
 static void
-LoadTileBitmapsDir(tilemap *pTilemap, arena *pTransArena)
+LoadTileBitmapsDir(tile_map *pTilemap, arena *pTransArena)
 {
     arr_meta_bitmap *pTileTypes = &pTilemap->TileTypes;
     ResetArena(&pTileTypes->PixelsArena);

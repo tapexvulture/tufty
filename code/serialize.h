@@ -2,7 +2,7 @@
 #include "tufty.h"
 
 static mem_idx
-SaveProject(tilemap *pTilemap, player *pPlayer, arena *pTransArena)
+SaveProject(tile_map *pTilemap, player *pPlayer, arena *pTransArena)
 {
     // If we successfully got a filepath from the OS file dialog and wrote the project to a file,
     //      this function returns the number of bytes written to that file. If we didn't have
@@ -58,7 +58,7 @@ SaveProject(tilemap *pTilemap, player *pPlayer, arena *pTransArena)
     // Tile values
     pHeader->TileValuesOffset = pOutfileArena->Used;
     s32 *TileValuesInOutfile = PushPackedArray(pOutfileArena, s32, gTotalTilesInWorld);
-    memcpy(TileValuesInOutfile, pTilemap->TileValues, gTilesInWorldNumBytes);
+    memcpy(TileValuesInOutfile, pTilemap->pTileValues, gTilesInWorldNumBytes);
 
     // Write file
     mem_idx NumBytesToWrite = pOutfileArena->Used;
@@ -77,7 +77,7 @@ SaveProject(tilemap *pTilemap, player *pPlayer, arena *pTransArena)
 }
 
 static mem_idx
-LoadProject(player *pPlayer, tilemap *pTilemap, arena *pTransArena)
+LoadProject(player *pPlayer, tile_map *pTilemap, arena *pTransArena)
 {
     char *pLoadedFileFilePath = PushArray(pTransArena, char, gNullStringLen);
     int GetFilePathResult = fpGetFilePathFromDialog(pLoadedFileFilePath, gNullStringLen, false);
@@ -116,7 +116,7 @@ LoadProject(player *pPlayer, tilemap *pTilemap, arena *pTransArena)
     }
 
     // Tile values
-    memcpy(pTilemap->TileValues, pLoadedDataStart + pHeader->TileValuesOffset, 
+    memcpy(pTilemap->pTileValues, pLoadedDataStart + pHeader->TileValuesOffset, 
            GetByteCountForTypedArray(s32, gTilesInWorldY * gTilesInWorldX));
 
     LoadTileBitmapsDir(pTilemap, pTransArena);

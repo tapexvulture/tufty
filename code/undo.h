@@ -114,7 +114,7 @@ UndoRedoAndGetTheStep(undo_state *pUndoState, int NewUndoStepIdx)
 }
 
 static void
-UpdateTilemapAfterEditorExit(tilemap *pTilemap, undo_step UndoStepToCopy)
+UpdateTilemapAfterEditorExit(tile_map *pTilemap, undo_step UndoStepToCopy)
 {
-    memcpy(pTilemap->TileValues, UndoStepToCopy.TileValues, gTilesInWorldNumBytes);
+    memcpy(pTilemap->pTileValues, UndoStepToCopy.TileValues, gTilesInWorldNumBytes);
 }

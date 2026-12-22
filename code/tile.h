@@ -1,18 +1,13 @@
 #pragma once
 #include "tufty.h"
 
-static int
-SearchAndReplaceTileValue(tilemap *pTilemap, s32 GetsReplaced, s32 ReplaceWith)
+static s32
+ReplaceMissingTile(s32 *pTileValues, s32 GetsReplaced, s32 ReplaceWith)
 {
     int NumValuesReplaced = 0;
-    for (int NthTile = 0;
-         NthTile < gTotalTilesInWorld;
-         ++NthTile)
-    {
-        s32 *ThisTileValue = pTilemap->TileValues + NthTile;
-        if (*ThisTileValue == GetsReplaced)
-        {
-            *ThisTileValue = ReplaceWith;
+    for (int i = 0; i < gTotalTilesInWorld; ++i) {
+        if (pTileValues[i] == GetsReplaced) {
+            pTileValues[i] = ReplaceWith;
             ++NumValuesReplaced;
         }
     }
@@ -50,9 +45,9 @@ GetTileValue(s32 *pTileValues, v2i TileToGet)
 }
 
 static meta_bitmap *
-GetTileTypePointer(const tilemap *pTilemap, int Slot)
+GetTileTypePointer(const tile_map *pTileMap, int Slot)
 {
-    meta_bitmap *pResult = pTilemap->TileTypes.Get(Slot);
+    meta_bitmap *pResult = pTileMap->TileTypes.Get(Slot);
     return pResult;
 }
 

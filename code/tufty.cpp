@@ -267,7 +267,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     arena *pTransArena = (arena *)pMemory->pTransientStorage;
 
     // Convenience pointers
-    tilemap *pTilemap = &pGameState->Tilemap;
+    tile_map *pTilemap = &pGameState->Tilemap;
     player *pPlayer = &pGameState->Player;
     undo_state *pUndoState = &pGameState->EditorState.UndoState;
 
@@ -326,14 +326,14 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         int KbForAllTileValuesInWorld = gTilesInWorldNumBytes / Kilobytes(1);
         ++KbForAllTileValuesInWorld;
         InitSubArena(&pTilemap->TileValuesArena, pWorldArena, Kilobytes(KbForAllTileValuesInWorld));
-        pTilemap->TileValues = PushArray(&pTilemap->TileValuesArena, s32, gTotalTilesInWorld);
+        pTilemap->pTileValues = PushArray(&pTilemap->TileValuesArena, s32, gTotalTilesInWorld);
 
         // @RandomTiles
         // Randomly assign tile values as test; tiles have 1/3 chance of being a tile
 #if 1
         for (int NthTile = 0; NthTile < gTotalTilesInWorld; ++NthTile) {
             if (RandomF64InRange(&pGameState->RandomSeries, 0.0, 1.0) <= 0.33f) {
-                pTilemap->TileValues[NthTile] = 
+                pTilemap->pTileValues[NthTile] = 
                     RandomS32InRange(&pGameState->RandomSeries, 1, pTileTypes->CountNonEmptySlots());
             }
         }
@@ -349,7 +349,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         InitSubArena(&pPlayer->AnimationsArena, pWorldArena, Megabytes(1));
 
         pUndoState->UndoStepsArr[0] = PushNewUndoStep(&pUndoState->UndoStepsArena);
-        WriteUndoStep(pUndoState->UndoStepsArr[0], pTilemap->TileValues);
+        WriteUndoStep(pUndoState->UndoStepsArr[0], pTilemap->pTileValues);
 
         // PLAYER
         for (int Facing = 0; Facing < 4; ++Facing) {
@@ -529,7 +529,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
                                 CeilingF32ToS32(WorldMOfBottomRightPixel.Y / gBaseTileSideM)};
     for (int Y = StartTile.Y; Y <= DoNotCrossTile.Y; ++Y) {
         for (int X = StartTile.X; X <= DoNotCrossTile.X; ++X) {
-            s32 TileValue = GetTileValue(pTilemap->TileValues, v2i{X,Y});
+            s32 TileValue = GetTileValue(pTilemap->pTileValues, v2i{X,Y});
             if (TileValue > 0) {
                 meta_bitmap *pMetaBmp = pTilemap->TileTypes.Get(TileValue);
                 bitmap *pToDraw = &pMetaBmp->Bitmap;

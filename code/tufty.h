@@ -421,23 +421,15 @@ struct arr_meta_bitmap
         return Result;
     }
 
-    void
-    ReplaceSlotAWithSlotB(int SlotA, int SlotB)
-    {
-        if (SlotA > 0 && SlotA < Capacity && SlotB > 0 && SlotB < Capacity) {
-            Data[SlotA] = Data[SlotB];
-            Data[SlotB] = {};
-        }
-    }
-
 };
 
-struct tilemap
+struct tile_map
 {
     reload_state ReloadState;
     arr_meta_bitmap TileTypes;
     arena TileValuesArena;
-    s32 *TileValues;
+    s32 *pTileValues;
+
 };
 
 struct menu_bitmap
@@ -757,7 +749,7 @@ struct game_state
     arena FailBitmapsArena;
     meta_bitmap *pBagel;
     editor_state EditorState;
-    tilemap Tilemap;
+    tile_map Tilemap;
     player Player;
     s32 ZoomLevel;
 };

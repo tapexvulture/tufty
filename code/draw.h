@@ -301,15 +301,15 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
 {
     editor_state *pEditorState = &pGameState->EditorState;
     undo_state *pUndoState = &pEditorState->UndoState;
-    tilemap *pTilemap = &pGameState->Tilemap;
-    arr_meta_bitmap *pTileTypes = &pTilemap->TileTypes;
+    tile_map *pTileMap = &pGameState->Tilemap;
+    arr_meta_bitmap *pTileTypes = &pTileMap->TileTypes;
 
     ResetArena(&pUndoState->SingleFrameUndoArena);
 
     undo_step *pLastFrameState = PushNewUndoStep(&pUndoState->SingleFrameUndoArena);
-    WriteUndoStep(pLastFrameState, pTilemap->TileValues);
+    WriteUndoStep(pLastFrameState, pTileMap->pTileValues);
     undo_step *pThisFrameState = PushNewUndoStep(&pUndoState->SingleFrameUndoArena);
-    WriteUndoStep(pThisFrameState, pTilemap->TileValues);
+    WriteUndoStep(pThisFrameState, pTileMap->pTileValues);
 
     v2f BrowserMin = {(f32)(pWrappedOsFramebuf->Width * 0.8f), 0};
     v2f BrowserMax = {(f32)(pWrappedOsFramebuf->Width), (f32)(pWrappedOsFramebuf->Height)};
@@ -366,7 +366,7 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
     int NumToDraw = pMenuTilesCursor - pMenuTiles;
     pMenuTilesCursor = pMenuTiles;
     for (int NthMenuTile = 0; NthMenuTile < NumToDraw; ++NthMenuTile, ++pMenuTilesCursor) {
-        meta_bitmap *pToDraw = pTilemap->TileTypes.Get(pMenuTilesCursor->Slot);
+        meta_bitmap *pToDraw = pTileMap->TileTypes.Get(pMenuTilesCursor->Slot);
         bitmap *pBitmap = &pToDraw->Bitmap;
         ScaleAndBlitBitmap(pWrappedOsFramebuf, pMenuTilesCursor->TileMin, pMenuTilesCursor->TileMax, pBitmap);
         v2f OutlineMin = {pMenuTilesCursor->TileMin.X-1, pMenuTilesCursor->TileMin.Y-1};
@@ -396,11 +396,13 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
                 //      If they are holding a valid tile, replace
                 //      the missing tile with the held one, and
                 //      set held tile to nil.
-                meta_bitmap *pHoveredBitmap = pTilemap->TileTypes.Get(pMenuHovered->Slot);
-                meta_bitmap *pHeldBitmap = pTilemap->TileTypes.Get(pCursorState->HeldSlot);
+                meta_bitmap *pHoveredBitmap = pTileMap->TileTypes.Get(pMenuHovered->Slot);
+                meta_bitmap *pHeldBitmap = pTileMap->TileTypes.Get(pCursorState->HeldSlot);
                 if(pHoveredBitmap->IsMissing() && pHeldBitmap->IsPresent()) {
-                    pTilemap->TileTypes.ReplaceSlotAWithSlotB(pMenuHovered->Slot, pCursorState->HeldSlot);
-                    SearchAndReplaceTileValue(pTilemap, pMenuHovered->Slot, pCursorState->HeldSlot);
+                    s32 GetsReplaced = pMenuHovered->Slot;
+                    s32 ReplaceWith = pCursorState->HeldSlot;
+                    ReplaceMissingTile(pThisFrameState->TileValues, GetsReplaced, ReplaceWith);
+                    pTileMap->TileTypes.SetEmpty(GetsReplaced);
                     SetHeldBitmapToNil(pCursorState);
                 }
                 // Else if the tile they clicked on is valid, replace current held tile
@@ -415,7 +417,7 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
                      && MouseInBrowser == false 
                      && MouseTileInTilemap) {
                         // And they are holding a valid tile
-                        meta_bitmap *pHeldTile = pTilemap->TileTypes.Get(pCursorState->HeldSlot);
+                        meta_bitmap *pHeldTile = pTileMap->TileTypes.Get(pCursorState->HeldSlot);
                         if (pHeldTile->IsPresent()) {
                             // Go to painting, unless user is already secondary painting
                             if (pCursorState->SecondaryMode != PAINTING) {
@@ -443,7 +445,7 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
         && gpMouse->Secondary.HalfTransitionCount == 1) {
 
             pCursorState->SecondaryMode = CONSUMED;
-            meta_bitmap *pHeldTileType = pTilemap->TileTypes.Get(pCursorState->HeldSlot);
+            meta_bitmap *pHeldTileType = pTileMap->TileTypes.Get(pCursorState->HeldSlot);
 
             // If they are holding a tile, drop it
             if (pHeldTileType->IsPresent()) {
@@ -466,7 +468,7 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
 
     // Mouse cursor stuff. Do nothing related to the cursor if it's not in the window.
     if (MouseInWindow) {
-        meta_bitmap *pHeldTile = pTilemap->TileTypes.Get(pCursorState->HeldSlot);
+        meta_bitmap *pHeldTile = pTileMap->TileTypes.Get(pCursorState->HeldSlot);
         if (pHeldTile->IsPresent())
         {
             DrawHeldTile(pWrappedOsFramebuf, &pHeldTile->Bitmap);
@@ -479,7 +481,7 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
                 DrawSpecialRect(pWrappedOsFramebuf, OutlineMin, OutlineMax, rgb_color{1, 1, 1, 0.5f}, rgb_color{0, 0, 0, 0});
                 // If hovering for a half second or more
                 if (pCursorState->HoverTime >= 0.5f) {
-                    meta_bitmap *pHoveredBitmap = pTilemap->TileTypes.Get(pMenuHovered->Slot);
+                    meta_bitmap *pHoveredBitmap = pTileMap->TileTypes.Get(pMenuHovered->Slot);
                     DrawFilePathTooltip(pWrappedOsFramebuf, pTransArena, gMousePx, pHoveredBitmap);
                 }
             }
@@ -494,7 +496,7 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
 
                 if (pCursorState->HoverTime >= 0.5f) {
                     s32 HoveredTileValue = GetTileValue(pThisFrameState->TileValues, MouseTile);
-                    meta_bitmap *pHoveredTileType = pTilemap->TileTypes.Get(HoveredTileValue);
+                    meta_bitmap *pHoveredTileType = pTileMap->TileTypes.Get(HoveredTileValue);
                     if (pHoveredTileType->IsMissing()) {
                         DrawFilePathTooltip(pWrappedOsFramebuf, pTransArena, gMousePx, pHoveredTileType);
                     }
