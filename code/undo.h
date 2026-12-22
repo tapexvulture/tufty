@@ -43,7 +43,7 @@ ReadUndoStep(undo_state *pUndoState, int Idx)
 static void
 WriteUndoStep(undo_step *pWriteHere, const s32 *pTileValues)
 {
-    memcpy(pWriteHere->TileValues, pTileValues, (mem_idx)gTilesInWorldNumBytes);
+    memcpy(pWriteHere->TileValues, pTileValues, (size_t)gTilesInWorldNumBytes);
 }
 
 static undo_step *
@@ -52,7 +52,7 @@ PushNewUndoStep(arena *pArena)
     // The returned struct will have a valid TileValues pointer but 
     //      will not have any values in the array; caller must copy these in
     undo_step *pNew = PushStruct(pArena, undo_step);
-    pNew->TileValues = PushArray(pArena, s32, (mem_idx)gTotalTilesInWorld);
+    pNew->TileValues = PushArray(pArena, s32, (size_t)gTotalTilesInWorld);
     return pNew;
 }
 

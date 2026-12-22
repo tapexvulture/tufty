@@ -69,7 +69,7 @@ LoadAnimation(arr_animation *pAnimationArray, const char *pFilePath)
         pBitmap->Pitch = pBitmap->Width * pBitmap->BytesPerPixel;
 
         assert(pBitmap->Height > 0);
-        mem_idx NumBytesForPixels = (mem_idx)(pBitmap->Width * pBitmap->Height * BytesPerPixel);
+        size_t NumBytesForPixels = (size_t)(pBitmap->Width * pBitmap->Height * BytesPerPixel);
         pBitmap->Pixels = PushArray(pAnimationArray->pContainingArena, u8, NumBytesForPixels);
         memcpy(pBitmap->Pixels, pAsepriteCel->pixels, NumBytesForPixels);
         for (int Y = 0; Y < pBitmap->Height; ++Y) {

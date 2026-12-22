@@ -24,8 +24,8 @@ static const f32 gBaseTileSideM = 1.4f;
 static const f32 gBaseTileSidePx = 64.0f;
 static const s32 gTilesInWorldY = 221.0f;
 static const s32 gTilesInWorldX = 393.0f;
-static const mem_idx gTotalTilesInWorld = (mem_idx)(gTilesInWorldY * gTilesInWorldX);
-static const mem_idx gTilesInWorldNumBytes = gTotalTilesInWorld * sizeof(s32);
+static const size_t gTotalTilesInWorld = (size_t)(gTilesInWorldY * gTilesInWorldX);
+static const size_t gTilesInWorldNumBytes = gTotalTilesInWorld * sizeof(s32);
 static const f32 gMetersInWorldY = gBaseTileSideM * gTilesInWorldY;
 static const f32 gMetersInWorldX = gBaseTileSideM * gTilesInWorldX;
 static const s32 gEasyFontMaxCharacterSizeInBytes = 300;
@@ -65,7 +65,7 @@ Report(const char *pFormat, ...)
 }
 
 static void
-InitializeArena(arena *Arena, u8 *Start, mem_idx Size)
+InitializeArena(arena *Arena, u8 *Start, size_t Size)
 {
     Arena->pBase = Start;
     Arena->Size = Size;
@@ -79,15 +79,15 @@ ResetArena(arena *Arena)
     Arena->Used = 0;
 }
 
-static mem_idx
-GetBytesToNextAlignment(arena Arena, mem_idx Alignment)
+static size_t
+GetBytesToNextAlignment(arena Arena, size_t Alignment)
 {
     if (Alignment == 0) {
         return 0;
     }
-    mem_idx BytesToNextAlignment = 0;
-    mem_idx ResultPointer = (mem_idx)Arena.pBase + Arena.Used;
-    mem_idx AlignmentMask = Alignment-1;
+    size_t BytesToNextAlignment = 0;
+    size_t ResultPointer = (size_t)Arena.pBase + Arena.Used;
+    size_t AlignmentMask = Alignment-1;
     
     if (ResultPointer & AlignmentMask) {
         BytesToNextAlignment = Alignment - (ResultPointer & AlignmentMask);
@@ -99,13 +99,13 @@ GetBytesToNextAlignment(arena Arena, mem_idx Alignment)
 }
 
 static void *
-ArenaPush_(arena *Arena, mem_idx NumBytes, mem_idx Alignment)
+ArenaPush_(arena *Arena, size_t NumBytes, size_t Alignment)
 {
     if (Alignment > 0 && Alignment < 4) {
         Alignment = 16;
     }
-    mem_idx BytesToNextAlignment = GetBytesToNextAlignment(*Arena, Alignment);
-    mem_idx NumBytesWithAlignment = NumBytes + BytesToNextAlignment;
+    size_t BytesToNextAlignment = GetBytesToNextAlignment(*Arena, Alignment);
+    size_t NumBytesWithAlignment = NumBytes + BytesToNextAlignment;
     assert(Arena->Used+NumBytesWithAlignment <= Arena->Size);
     void *Result = Arena->pBase + Arena->Used + BytesToNextAlignment;
     Arena->Used += NumBytesWithAlignment;
@@ -114,13 +114,13 @@ ArenaPush_(arena *Arena, mem_idx NumBytes, mem_idx Alignment)
 }
 
 static void *
-ArenaPushZero_(arena *Arena, mem_idx NumBytes, mem_idx Alignment)
+ArenaPushZero_(arena *Arena, size_t NumBytes, size_t Alignment)
 {
     if (Alignment > 0 && Alignment < 4) {
         Alignment = 16;
     }
-    mem_idx BytesToNextAlignment = GetBytesToNextAlignment(*Arena, Alignment);
-    mem_idx NumBytesWithAlignment = NumBytes + BytesToNextAlignment;
+    size_t BytesToNextAlignment = GetBytesToNextAlignment(*Arena, Alignment);
+    size_t NumBytesWithAlignment = NumBytes + BytesToNextAlignment;
     assert(Arena->Used+NumBytesWithAlignment <= Arena->Size);
     void *Result = Arena->pBase + Arena->Used + BytesToNextAlignment;
     memset(Result, 0, NumBytesWithAlignment);
@@ -152,7 +152,7 @@ ArenaPushZero_(arena *Arena, mem_idx NumBytes, mem_idx Alignment)
 #endif
 
 static void
-InitSubArena(arena *pSubArena, arena *pSourceArena, mem_idx Size)
+InitSubArena(arena *pSubArena, arena *pSourceArena, size_t Size)
 {
     pSubArena->Size = Size;
     pSubArena->pBase = PushArray(pSourceArena, u8, Size);
@@ -284,16 +284,24 @@ struct arr_meta_bitmap
 {
     int Capacity; // This is the max number of values it can hold, not the current number it's holding
     meta_bitmap *Data;
-    int NextEmptySlot;
     arena PixelsArena;
+
+    int
+    GetFirstEmptySlot(void)
+    {
+        for (int i = 1; i < Capacity; ++i) {
+            meta_bitmap *pCheck = Get(i);
+            if (pCheck->IsEmpty()) {
+                return i;
+            }
+        }
+        return 0;
+    }
 
     int 
     Add(char *AddFilePath)
     {
-        int Slot = 0;
-        if (NextEmptySlot < Capacity) {
-            Slot = NextEmptySlot++;
-        }
+        int Slot = GetFirstEmptySlot();
         if (Slot) {
             Data[Slot] = {};
             snprintf(Data[Slot].FilePath, strlen(AddFilePath)+1, "%s", AddFilePath);
@@ -318,7 +326,7 @@ struct arr_meta_bitmap
     void
     SetEmpty(int Idx) 
     {
-        if(Idx > 0 && Idx < Capacity) {
+        if(Idx < Capacity) {
             Data[Idx] = {};
         }
     }
@@ -351,7 +359,6 @@ struct arr_meta_bitmap
     void
     FullClear(void)
     {
-        NextEmptySlot = 1;
         for (int Slot = 1; Slot < Capacity; ++Slot) {
             Data[Slot] = {};
         }
@@ -404,7 +411,7 @@ struct arr_meta_bitmap
         for (int Slot = 0; Slot < Capacity; ++Slot) {
             meta_bitmap *pIt = Get(Slot);
             if (!pIt->IsEmpty()) {
-                mem_idx Size = fpGetFileSize(pIt->FilePath);
+                size_t Size = fpGetFileSize(pIt->FilePath);
                 if (Size) {
                     pIt->Bitmap.Buffer.Size = Size;
                     pIt->Bitmap.Buffer.Data = PushArray(&PixelsArena, u8, Size);
@@ -420,7 +427,6 @@ struct arr_meta_bitmap
         bool Result = (pToCheck - Data == 0);
         return Result;
     }
-
 };
 
 struct tile_map
@@ -429,7 +435,6 @@ struct tile_map
     arr_meta_bitmap TileTypes;
     arena TileValuesArena;
     s32 *pTileValues;
-
 };
 
 struct menu_bitmap
@@ -466,9 +471,12 @@ struct bitmap_header
 struct saved_project
 {
     char MagicNumber[4];
-    int NumTileTypes;
-    mem_idx TileTypeFilePathsOffset;
-    mem_idx TileValuesOffset;
+    int VersionNumber;
+    v2i TileMapDimensions;
+    size_t MetaBitmapSize;
+    int TileTypesArraySize;
+    size_t TileTypesOffset;
+    size_t TileValuesOffset;
 };
 #pragma pack(pop)
 
@@ -585,7 +593,7 @@ struct undo_state
 
 struct string
 {
-    mem_idx Len;
+    size_t Len;
     char *Data;
 };
 

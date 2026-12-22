@@ -304,7 +304,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         char *BagelFilePath = "bagel1.bmp";
         pGameState->pBagel = PushStruct(&pGameState->FailBitmapsArena, meta_bitmap);
         snprintf(pGameState->pBagel->FilePath, sizeof(pGameState->pBagel->FilePath), "%s", BagelFilePath);
-        mem_idx BagelSize = fpGetFileSize(pGameState->pBagel->FilePath);
+        size_t BagelSize = fpGetFileSize(pGameState->pBagel->FilePath);
         if (BagelSize) {
             pGameState->pBagel->Bitmap.Buffer.Size = BagelSize;
             pGameState->pBagel->Bitmap.Buffer.Data = PushArray(&pGameState->FailBitmapsArena, u8, BagelSize);

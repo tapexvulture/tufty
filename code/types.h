@@ -4,8 +4,8 @@
 struct arena
 {
     u8 *pBase;
-    mem_idx Size;
-    mem_idx Used;
+    size_t Size;
+    size_t Used;
 };
 
 struct v2f

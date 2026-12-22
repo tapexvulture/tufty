@@ -9,7 +9,7 @@ WriteFacingBitmapsDirPathToBuffer(player *pPlayer, facing_bitmaps *pFacingBitmap
     //      facing it is. e.g., East is the first element in the array, so calling
     //      this with the east facing array will produce a FacingIdx of 0, which
     //      will select "east" in the char *Facings array below
-    mem_idx FacingIdx = (mem_idx)pFacingBitmaps - (mem_idx)pPlayer->FacingBitmaps;
+    size_t FacingIdx = (size_t)pFacingBitmaps - (size_t)pPlayer->FacingBitmaps;
 
     char *Facings[] = {"east", "north", "west", "south"};
     snprintf(Buffer, gNullStringLen, "player/%s", Facings[FacingIdx]);
@@ -104,7 +104,7 @@ ReloadBitmapIfChanged(arr_meta_bitmap *pMetaBitmaps, int Slot)
         u64 OsWriteTime = fpGetFileWriteTime(pIt->FilePath);
         pIt->ReloadState = GetUpdatedReloadState(OsWriteTime, pIt->ReloadState);
         if (pIt->ReloadState.WaitState == READY_TO_RELOAD) {
-            mem_idx NewBitmapSize = fpGetFileSize(pIt->FilePath);
+            size_t NewBitmapSize = fpGetFileSize(pIt->FilePath);
             bitmap *pItsBitmap = &pIt->Bitmap;
             if (NewBitmapSize != pItsBitmap->Buffer.Size) {
                 pItsBitmap->Buffer.Data = PushArray(&pMetaBitmaps->PixelsArena, u8, NewBitmapSize);
@@ -131,7 +131,7 @@ MakeOsFilePathsList(arena *pTransArena, buffer OsFileNames, int NumFilesFound, c
     {
         snprintf(pFoundFilePathsCursor->FilePath, gNullStringLen, "%s/%s", DirName, pOsFileNamesCursor);
         ++pFoundFilePathsCursor;
-        mem_idx FoundFileNameLen = strlen(pOsFileNamesCursor);
+        size_t FoundFileNameLen = strlen(pOsFileNamesCursor);
         ++FoundFileNameLen; // null terminator
         pOsFileNamesCursor += FoundFileNameLen;
     }
@@ -186,7 +186,7 @@ UpdateBitmapList(meta_bitmap *pMetaBitmapsList,
                 meta_bitmap *pThisMetaBitmap = pMetaBitmapsList + Slot;
                 if (strlen(pThisMetaBitmap->FilePath) == 0)
                 {
-                    mem_idx FilePathLen = strlen(pCheckIfLoaded->FilePath);
+                    size_t FilePathLen = strlen(pCheckIfLoaded->FilePath);
                     // FilePathLen+1 below because of null terminator
                     snprintf(pThisMetaBitmap->FilePath, FilePathLen+1, "%s", pCheckIfLoaded->FilePath);
                     pCheckIfLoaded->LoadedYet = true;
@@ -202,6 +202,9 @@ LoadTileBitmapsDir(tile_map *pTilemap, arena *pTransArena)
 {
     arr_meta_bitmap *pTileTypes = &pTilemap->TileTypes;
     ResetArena(&pTileTypes->PixelsArena);
+
+    // Ensure zeroth slot is always empty
+    pTileTypes->SetEmpty(0);
 
     // Clear bitmap structs in tile types array
     pTileTypes->ClearButLeaveFilePaths();
@@ -372,7 +375,7 @@ DrawHeldTile(bitmap *pDestBitmap, bitmap *pSrcBitmap)
 }
 
 static int
-CountBitmaps(meta_bitmap *pMetaBitmapsList, mem_idx ListLen)
+CountBitmaps(meta_bitmap *pMetaBitmapsList, size_t ListLen)
 {
     int Count = 0;
     for (int Slot = 1;

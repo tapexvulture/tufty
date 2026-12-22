@@ -87,7 +87,7 @@ DEBUG_PLATFORM_READ_ENTIRE_FILE(DEBUGPlatformReadEntireFile)
 
 DEBUG_PLATFORM_WRITE_ENTIRE_FILE(DEBUGPlatformWriteEntireFile)
 {
-    mem_idx BytesWritten = 0;
+    size_t BytesWritten = 0;
 
     b32 Saved = SDL_SaveFile(pFilePath, pWriteHere, BufferSize);
     if (Saved) {
@@ -455,7 +455,7 @@ static global_shared_prof_data gSharedProfData = {};
 //      so pointers into it are the same on every run.
 // Note both OS calls below ask for memory already zeroed.
 static void *
-SDLAllocateGameMemory(mem_idx Size)
+SDLAllocateGameMemory(size_t Size)
 {
 #if TUFTY_INTERNAL
     void *pBaseAddress = (void *)Terabytes(2);
@@ -780,7 +780,7 @@ main(int ArgCount, char **Args)
     Framebuf.Height = FramebufHeight;
     Framebuf.BytesPerPixel = FramebufBytesPerPixel;
     Framebuf.Pitch = FramebufWidth * FramebufBytesPerPixel;
-    mem_idx FramebufSize = (mem_idx)Framebuf.Pitch * Framebuf.Height;
+    size_t FramebufSize = (size_t)Framebuf.Pitch * Framebuf.Height;
     Framebuf.pMemory = SDL_calloc(1, FramebufSize);
     Assert(Framebuf.pMemory && "framebuffer allocation failed");
 
@@ -842,7 +842,7 @@ main(int ArgCount, char **Args)
     GameMemory.fpPlatformShowMessageBox = SDLShowMessageBox;
     GameMemory.fpPlatformAssertFailed = SDLAssertFailed;
 
-    mem_idx TotalSize = GameMemory.PermanentStorageSize + GameMemory.TransientStorageSize;
+    size_t TotalSize = GameMemory.PermanentStorageSize + GameMemory.TransientStorageSize;
     void *pGameMemoryBlock = SDLAllocateGameMemory(TotalSize);
     Assert(pGameMemoryBlock && "game memory allocation failed");
     GameMemory.pPermanentStorage = pGameMemoryBlock;

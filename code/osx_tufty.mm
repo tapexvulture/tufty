@@ -112,10 +112,10 @@ OSXProcessButtonMessage(game_button_state *NewState, b32 IsDown)
     }
 }
 
-/* #define DEBUG_PLATFORM_GET_FILE_SIZE(name) mem_idx name(char *Filename) */
+/* #define DEBUG_PLATFORM_GET_FILE_SIZE(name) size_t name(char *Filename) */
 DEBUG_PLATFORM_GET_FILE_SIZE(DEBUGPlatformGetFileSize)
 {
-    mem_idx Result = 0;
+    size_t Result = 0;
     struct stat FileStat;
     if(stat(Filepath, &FileStat) == 0)
     {
@@ -211,10 +211,10 @@ DEBUG_PLATFORM_READ_ENTIRE_FILE(DEBUGPlatformReadEntireFile)
     return(Result);
 }
 
-/* #define DEBUG_PLATFORM_WRITE_ENTIRE_FILE(name) mem_idx name(char *Filepath, mem_idx BufferSize, void *WriteHere) */
+/* #define DEBUG_PLATFORM_WRITE_ENTIRE_FILE(name) size_t name(char *Filepath, size_t BufferSize, void *WriteHere) */
 DEBUG_PLATFORM_WRITE_ENTIRE_FILE(DEBUGPlatformWriteEntireFile)
 {
-    mem_idx BytesWritten = 0;
+    size_t BytesWritten = 0;
     int FileHandle = open(Filepath, O_WRONLY|O_CREAT|O_TRUNC, 0644);
     if(FileHandle == -1)
     {
@@ -287,7 +287,7 @@ DEBUG_PLATFORM_GET_LIST_OF_DIR_CONTENTS(DEBUGPlatformGetListOfDirContents)
     closedir(Dir);
 }
 
-/* #define DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(name) int name(char *Dest, mem_idx DestSize, b32 IsSave) */
+/* #define DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(name) int name(char *Dest, size_t DestSize, b32 IsSave) */
 DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(DEBUGPlatformGetFilepathFromDialog)
 {
     GlobalDialogWasOpen = true;
@@ -318,7 +318,7 @@ DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(DEBUGPlatformGetFilepathFromDialog)
         if([Panel runModal] == NSModalResponseOK)
         {
             const char *Path = [[Panel URL] fileSystemRepresentation];
-            mem_idx PathLength = strlen(Path);
+            size_t PathLength = strlen(Path);
             if(PathLength < DestSize)
             {
                 memcpy(Dest, Path, PathLength + 1);
@@ -361,8 +361,8 @@ OSXGetEXEPath(void)
             }
         }
 
-        mem_idx DirLength = OnePastLastSlash - PathBuffer;
-        for(mem_idx Index = 0;
+        size_t DirLength = OnePastLastSlash - PathBuffer;
+        for(size_t Index = 0;
             Index < DirLength;
             ++Index)
         {

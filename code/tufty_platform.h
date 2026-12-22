@@ -17,11 +17,11 @@ typedef int64_t s64;
 typedef s32 b32;
 typedef float f32;
 typedef double f64;
-typedef size_t mem_idx;
+typedef size_t size_t;
 
 #define ArrayCount(Array) (sizeof(Array) / sizeof(Array[0]))
 
-#define Kilobytes(N) (((mem_idx)N) * 1024)
+#define Kilobytes(N) (((size_t)N) * 1024)
 #define Megabytes(N) (Kilobytes(N) * 1024)
 #define Gigabytes(N) (Megabytes(N) * 1024)
 #define Terabytes(N) (Gigabytes(N) * 1024)
@@ -66,7 +66,7 @@ CatStrings(size_t SourceACount, char *SourceA,
 
 struct buffer
 {
-    mem_idx Size;
+    size_t Size;
     u8 *Data;
 };
 
@@ -93,7 +93,7 @@ typedef DEBUG_PLATFORM_FREE_FILE_MEMORY(debug_platform_free_file_memory);
 #define DEBUG_PLATFORM_READ_ENTIRE_FILE(name) debug_read_file_result name(char *pFileName)
 typedef DEBUG_PLATFORM_READ_ENTIRE_FILE(debug_platform_read_entire_file);
 
-#define DEBUG_PLATFORM_WRITE_ENTIRE_FILE(name) mem_idx name(char *pFilePath, mem_idx BufferSize, void *pWriteHere)
+#define DEBUG_PLATFORM_WRITE_ENTIRE_FILE(name) size_t name(char *pFilePath, size_t BufferSize, void *pWriteHere)
 typedef DEBUG_PLATFORM_WRITE_ENTIRE_FILE(debug_platform_write_entire_file);
 
 #define DEBUG_PLATFORM_GET_FILE_WRITE_TIME(name) u64 name(char *pFileName)
@@ -110,7 +110,7 @@ typedef DEBUG_PLATFORM_GET_LIST_OF_DIR_CONTENTS(debug_platform_get_list_of_dir_c
 typedef DEBUG_PLATFORM_READ_FILE_INTO(debug_platform_read_file_into);
 
 // IsSave is true if the user is saving; if they are loading, set it to false. Return value is bool for success/fail
-#define DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(name) int name(char *pDest, mem_idx DestSize, b32 IsSave)
+#define DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(name) int name(char *pDest, size_t DestSize, b32 IsSave)
 typedef DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(debug_platform_get_file_path_from_dialog);
 
 #define DEBUG_OUTPUT(name) void name(const char *pFormat, ...)
@@ -287,10 +287,10 @@ typedef struct game_memory
 {
     b32 IsInitialized;
 
-    mem_idx PermanentStorageSize;
+    size_t PermanentStorageSize;
     void *pPermanentStorage; // platform must clear to zero at startup
 
-    mem_idx TransientStorageSize;
+    size_t TransientStorageSize;
     void *pTransientStorage; // platform must clear to zero at startup
 
     global_shared_prof_data *pgSharedProfData;
