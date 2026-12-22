@@ -26,7 +26,7 @@
 static void
 GameOutputSound(game_sound_output_buffer *pSoundBuf, int ToneHz)
 {
-    s16 ToneVolume = 3000;
+    s16 ToneVolume = 0;
     int WavePeriod = pSoundBuf->SamplesPerSecond / ToneHz;
 
     // temp audio test: compute where we are in the sine wave

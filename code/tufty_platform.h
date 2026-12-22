@@ -1,42 +1,5 @@
 #pragma once
 
-// This file defines the points of connection between the game and the platform layer. 
-// The job of the platform layer is to communicate with the OS. 
-//      - open the window
-//      - read, write, and free files
-//      - collect player input
-//      - get a framebuffer from the OS
-//      - get an audio buffer from the OS
-//      - time stuff for performance profiling
-// Therefore, the task of porting the game to a different OS means writing the platform layer for that OS.
-// Meanwhile, the game does game stuff:
-//      - interpret player input
-//      - simulate the world state
-//      - write the pixel data into the framebuffer
-//      - write the audio data into the audio buffer
-// So once per frame: 
-//      - platform passes input and audio and framebuffer pointers to game
-//      - game writes to audio and framebuffers
-//      - platform gets OS to display the framebuffer and play the audio.
-// The game doesn't care what platform layer it works with. It merely expects the following:
-//      - To be able to call file I/O functions
-//      - To get input once per frame
-//      - To get passed audio and framebuffer pointers once per frame.
-// 
-// Therefore, this file mainly contains two varieties of definition:
-//      1. Services the platform layer provides to the game. For now, just file I/O.
-//      2. Services the game provides to the platform layer:
-//          - GameUpdateAndRender (interpret input, simulate world state, write pixels into framebuffer)
-//          - GameGetSoundSamples (write audio samples into audio buffer).
-//
-//      This file contains the struct definitions e.g., buffer struct, game_controller_input struct, that both
-//          sides rely on.
-//      It also contains function signatures. But the actual definitions of these functions are in the separate
-//          game and platform cpp files.
-//
-//  And also we have some typedefs that both game and platform use.
-
-
 // *** TYPES, UTILITY FUNCTIONS, AND MACROS HERE SO BOTH GAME AND PLATFORM CAN USE ***
 extern "C" {
 
