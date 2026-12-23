@@ -219,7 +219,7 @@ static const SDL_DialogFileFilter gLoadFilters[] = {
     { "All files", "*" },
 };
 
-struct sdl_dialog_result
+struct sdl_get_file_path_info
 {
     char *pDest;
     int DestSize;
@@ -295,9 +295,9 @@ SDLClearHeldInput(game_input *pInput)
 
 DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(DEBUGPlatformGetFilePathFromDialog)
 {
-    sdl_dialog_result Result = {};
-    Result.pDest = pDest;
-    Result.DestSize = (int)DestSize;
+    sdl_get_file_path_info GetFilePathInfo = {};
+    GetFilePathInfo.pDest = pDest;
+    GetFilePathInfo.DestSize = (int)DestSize;
 
     if (IsSave) {
         int FilterCount = (int)ArrayCount(gSaveFilters);
@@ -314,7 +314,7 @@ DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(DEBUGPlatformGetFilePathFromDialog)
     //      through the callback. The game expects an answer now,
     //      so wait here, pumping events, which the dialog needs in
     //      order to run on some OSes.
-    while (SDL_GetAtomicInt(&Result.Done) == 0) {
+    while (SDL_GetAtomicInt(&GetFilePathInfo.Done) == 0) {
         SDL_PumpEvents();
         SDL_Delay(10);
     }
@@ -331,7 +331,7 @@ DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(DEBUGPlatformGetFilePathFromDialog)
     }
     gDialogWasOpen = true;
 
-    b32 Succeeded = Result.GotPath;
+    b32 Succeeded = GetFilePathInfo.GotPath;
     if (Succeeded && IsSave) {
         Succeeded = SDLEnsureProjectExtension(pDest, (int)DestSize);
     }

@@ -109,10 +109,10 @@ typedef DEBUG_PLATFORM_GET_LIST_OF_DIR_CONTENTS(debug_platform_get_list_of_dir_c
 #define DEBUG_PLATFORM_READ_FILE_INTO(name) u32 name(char *pFilePath, u32 DestSize, void *pDest)
 typedef DEBUG_PLATFORM_READ_FILE_INTO(debug_platform_read_file_into);
 
-// IsSave is true if the user is saving; if they are loading, set it to false. Return value is bool for success/fail
-#define DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(name) int name(char *pDest, size_t DestSize, b32 IsSave)
+// // IsSave is true if the user is saving; if they are loading, set it to false. Return value is bool for success/fail
+#define DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(name) b32 name(char *pDest, size_t DestSize, b32 IsSave)
 typedef DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(debug_platform_get_file_path_from_dialog);
-
+//
 #define DEBUG_OUTPUT(name) void name(const char *pFormat, ...)
 typedef DEBUG_OUTPUT(debug_output);
 
