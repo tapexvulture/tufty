@@ -4,61 +4,60 @@
 static size_t
 SaveProject(tile_map *pTileMap, player *pPlayer, arena *pTransArena)
 {
-    size_t Result = 0;
 
-    char *pSavepath = PushArray(pTransArena, char, gNullStringLen);
-    int GetFilePathResult = fpGetFilePathFromDialog(pSavepath, gNullStringLen, true);
-    if (GetFilePathResult == 0) { 
-        return 0;
+    char *pSavePath = PushArray(pTransArena, char, gNullStringLen);
+    b32 GotFilePath = fpGetFilePathFromDialog(pSavePath, gNullStringLen, true);
+    if (!GotFilePath) { 
+        ReportAndReturnZero("Failed to get file path. Aborting.");
     }
 
     arena OutfileArena;
+    // At some point we'll overflow the arena if our saved projects grow to be larger than 1mb
     InitSubArena(&OutfileArena, pTransArena, Megabytes(1));
     arena *pOutfileArena = &OutfileArena;
     saved_project *pHeader = PushPackedStruct(pOutfileArena, saved_project);
 
     // Magic number
     char *pMagicNumber = "TUFT";
-    size_t MagicNumberSize = strnlen(pMagicNumber, gNullStringLen);
-    assert(MagicNumberSize == 4);
-    for (int NthLetter = 0; NthLetter < MagicNumberSize; ++NthLetter) {
-        pHeader->MagicNumber[NthLetter] = pMagicNumber[NthLetter];
-    }
+    size_t MagicNumberSize = strlen(pMagicNumber);
+    Assert(MagicNumberSize == 4);
+    memcpy(pHeader->MagicNumber, pMagicNumber, MagicNumberSize);
 
-    // Fields we can just copy    
-    pHeader->NumTileTypes = pTileMap->TileTypes.CountNonEmptySlots();
+    // Version number
+    pHeader->VersionNumber = 1;
 
-    // Tile type filepaths
-    pHeader->TileTypesOffset = pOutfileArena->Used;
-    arr_meta_bitmap *pTypes = &pTileMap->TileTypes;
-    for (int Slot = 0; Slot < pTypes->Capacity; ++Slot) {
-        meta_bitmap *pIt = pTypes->Get(Slot);
-        if (pIt->IsEmpty() == false) {
-            size_t FilePathLen = strlen(pIt->FilePath);
-            ++FilePathLen;
-            char *FilePathBufferInOutfile = PushPackedArray(pOutfileArena, char, FilePathLen);
-            snprintf(FilePathBufferInOutfile, FilePathLen, "%s", pIt->FilePath);
-        }
-    }
+    // Tile map dimensions
+    pHeader->TilesInWorldX = gTilesInWorldX;
+    pHeader->TilesInWorldY = gTilesInWorldY;
 
-    // Tile values
-    pHeader->TileValuesOffset = pOutfileArena->Used;
-    s32 *TileValuesInOutfile = PushPackedArray(pOutfileArena, s32, gTotalTilesInWorld);
-    memcpy(TileValuesInOutfile, pTileMap->pTileValues, gTilesInWorldNumBytes);
+    // Meta bitmap size
+    pHeader->MetaBitmapSize = sizeof(meta_bitmap);
+    // Tile types array size
+    pHeader->TileTypesArraySize = pTileMap->TileTypes.Capacity;
+
+    // Tile types offset
+    pHeader->TileTypesArrayOffset = pOutfileArena->Used;
+
+    // Tile types array
+    meta_bitmap *pCopyTileTypesHere = PushPackedArray(pOutfileArena, meta_bitmap, pTileMap->TileTypes.Capacity);
+    memcpy(pCopyTileTypesHere, pTileMap->TileTypes.Data, GetByteCountForTypedArray(meta_bitmap, pTileMap->TileTypes.Capacity));
+
+    // Tile values offset
+    pHeader->TileValuesArrayOffset = pOutfileArena->Used;
+
+    // Tile values array
+    s32 *pCopyTileValuesHere = PushPackedArray(pOutfileArena, s32, gTotalTilesInWorld);
+    size_t CopySize = GetByteCountForTypedArray(s32, gTotalTilesInWorld);
+    memcpy(pCopyTileValuesHere, pTileMap->pTileValues, CopySize);
 
     // Write file
     size_t NumBytesToWrite = pOutfileArena->Used;
 
-    // TODO(AARON): On Windows we have updated WriteEntireFile to return the number of bytes the file wrote,
-    //      so that we can return that from this function.
-    size_t BytesWritten = fpWriteEntireFile(pSavepath, NumBytesToWrite, pOutfileArena->pBase);
-    if (BytesWritten != NumBytesToWrite) {
-        Result = 0;
-    }
-    else {
+    size_t BytesWritten = fpWriteEntireFile(pSavePath, NumBytesToWrite, pOutfileArena->pBase);
+    size_t Result = 0;
+    if (BytesWritten == NumBytesToWrite) {
         Result = BytesWritten;
     }
-
     return Result;
 }
 
@@ -70,77 +69,87 @@ LoadProject(player *pPlayer, tile_map *pTileMap, arena *pTransArena)
     
     // Load checks
     if (GetFilePathResult == 0) {
-        Report("Failed to get file path. Aborting.");
-        return 0;
+        ReportAndReturnZero("Failed to get file path. Aborting.");
     }
 
-    u32 LoadedFileSize = fpGetFileSize(pLoadedFileFilePath);
+    size_t LoadedFileSize = fpGetFileSize(pLoadedFileFilePath);
     if (LoadedFileSize == 0) {
-        Report("Failed to get size of selected project file. Aborting.");
-        return 0;
+        ReportAndReturnZero("Failed to get size of selected project file. Aborting.");
     } 
 
     u8 *pLoadedDataStart = PushArray(pTransArena, u8, LoadedFileSize);
     size_t BytesReadIntoBuffer = fpReadFileInto(pLoadedFileFilePath, LoadedFileSize, pLoadedDataStart);
-    if (BytesReadIntoBuffer == 0) {
-        Report("Failed to read project file. Aborting.");
-        return 0;
+    if (BytesReadIntoBuffer != LoadedFileSize) {
+        ReportAndReturnZero("Failed to read project file. Aborting.");
     } 
 
     saved_project *pHeader = (saved_project *)pLoadedDataStart;
 
+    // check that the file is at least as long as pHeader before we read anything
+    //      out of pHeader, in the case that the file is corrupted
+    if (BytesReadIntoBuffer < sizeof(saved_project)) {
+        ReportAndReturnZero("Loaded file wasn't large enough to contain required "
+                            "header info. Aborting.");
+    }
+
     // check magic number
     char *pCompareMagicNumber = "TUFT";
-    for (int LetterIdx = 0; LetterIdx < 4; ++LetterIdx) {
-        if (pCompareMagicNumber[LetterIdx] != pHeader->MagicNumber[LetterIdx]) {
-            Report("Failed to read magic number \"TUFT\". Project file is invalid. Aborting.");
-        }
-        return 0;
+    if (memcmp(pHeader->MagicNumber, pCompareMagicNumber, strlen(pCompareMagicNumber)) != 0) {
+        ReportAndReturnZero("Failed to read magic number \"TUFT\". Project file is invalid. Aborting.");
     }
 
     // check tile map dimensions
-    if (pHeader->TileMapDimensions.X != gTilesInWorldX) {
-        Report("Number of columns for tile map in loaded file (%d) "
-               "not equal to number of columns in the game running right now (%d). Aborting.",
-               pHeader->TileMapDimensions.X, gTilesInWorldX);
-        return 0;
+    if (pHeader->TilesInWorldX != gTilesInWorldX) {
+        ReportAndReturnZero("Number of columns for tile map in loaded file (%d) "
+                               "not equal to number of columns in the game running right now (%d). Aborting.",
+                               pHeader->TilesInWorldX, gTilesInWorldX);
     }
-    if (pHeader->TileMapDimensions.Y != gTilesInWorldY) {
-        Report("Number of rows for tile map in loaded file (%d) "
-               "not equal to number of rows in the game running right now (%d). Aborting.", 
-               pHeader->TileMapDimensions.Y, gTilesInWorldY);
-        return 0;
+    if (pHeader->TilesInWorldY != gTilesInWorldY) {
+        ReportAndReturnZero("Number of rows for tile map in loaded file (%d) "
+                               "not equal to number of rows in the game running right now (%d). Aborting.", 
+                               pHeader->TilesInWorldY, gTilesInWorldY);
     }
 
-    // Tile types
-    if (pHeader->TileTypesArraySize >= pTileMap->TileTypes.Capacity) {
-        Report("Number of tile types (%d) in the project you attempted to load exceeded "
-               "the max capacity set for the game running right now (%d, including nil zero slot). Aborting.", 
-               pHeader->TileTypesArraySize, pTileMap->TileTypes.Capacity);
-        return 0;
+    // check tile types array size
+    if (pHeader->TileTypesArraySize < 0) {
+        ReportAndReturnZero("Loaded file reported negative size for tile types array. Aborting.");
+    }
+    if (pHeader->TileTypesArraySize > pTileMap->TileTypes.Capacity) {
+        ReportAndReturnZero("Number of tile types (%d) in the project you attempted to load exceeded "
+                            "the max capacity set for the game running right now (%d, including nil zero slot). Aborting.", 
+                            pHeader->TileTypesArraySize, pTileMap->TileTypes.Capacity);
     }
 
-    if (pHeader->MetaBitmapSize != sizeof(meta_bitmap)) {
-        Report("Size of meta bitmap in loaded project (%d) not equal to size of meta "
-               "bitmap in the game running right now (%d). Aborting.", 
-               pHeader->MetaBitmapSize, sizeof(meta_bitmap));
-        return 0;
+    // check meta bitmap size. Have to cast sizeof(meta_bitmap) to s32 because it's
+    //      an unsigned type
+    if (pHeader->MetaBitmapSize != (s32)sizeof(meta_bitmap)) {
+        ReportAndReturnZero("Size of meta bitmap in loaded project (%d) not equal to size of meta "
+                            "bitmap in the game running right now (%zu). Aborting.", 
+                            pHeader->MetaBitmapSize, sizeof(meta_bitmap));
     }
-
+    
     // Copy tile types
-    memcpy(pTileMap->TileTypes.Data, 
-           (pLoadedDataStart + pHeader->TileTypesOffset), 
-           GetByteCountForTypedArray(meta_bitmap, pHeader->TileTypesArraySize));
+    size_t TileTypesArrayByteCount = GetByteCountForTypedArray(MetaBitmapSize, pHeader->TileTypesArraySize);
+    size_t CheckTileTypesArrayEnd = pHeader->TileTypesArrayOffset + TileTypesArrayByteCount;
+    if (CheckTileTypesArrayEnd > BytesReadIntoBuffer) {
+        ReportAndReturnZero("Loaded file reports tile types array that would overflow the file's size. "
+                            "File appears to be corruped. Aborting.");
 
+    }
+    pTileMap->TileTypes.FullClear();
+    memcpy(pTileMap->TileTypes.Data, (pLoadedDataStart + pHeader->TileTypesArrayOffset), TileTypesArrayByteCount);
+    
     // Copy tile values
-    size_t TotalTiles = pHeader->TileMapDimensions.X * pHeader->TileMapDimensions.Y;
-    memcpy(pTileMap->pTileValues, 
-           pLoadedDataStart + pHeader->TileValuesOffset, 
-           GetByteCountForTypedArray(s32, TotalTiles));
-
+    int ReportedTileValuesCount = pHeader->TilesInWorldX * pHeader->TilesInWorldY;
+    size_t TileValuesArrayByteCount = GetByteCountForTypedArray(s32, ReportedTileValuesCount);
+    size_t CheckTileValuesArrayEnd = pHeader->TileValuesArrayOffset + TileValuesArrayByteCount;
+    if (CheckTileValuesArrayEnd > BytesReadIntoBuffer) {
+        ReportAndReturnZero("Loaded file reports tile values array that would overflow the file's size. "
+                            "File appears to be corruped. Aborting.");
+    }
+    memcpy(pTileMap->pTileValues, (pLoadedDataStart + pHeader->TileValuesArrayOffset), TileValuesArrayByteCount);
     LoadTileBitmapsDir(pTileMap, pTransArena);
-    // 
 
-    return 0;
+    return LoadedFileSize;
 }
 

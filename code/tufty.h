@@ -64,6 +64,12 @@ Report(const char *pFormat, ...)
     fpShowMessageBox("Tufty", Message);
 }
 
+#define ReportAndReturnZero(...) \
+    do { \
+        Report(__VA_ARGS__); \
+        return 0; \
+    } while (0)
+
 static void
 InitializeArena(arena *Arena, u8 *Start, size_t Size)
 {
@@ -106,7 +112,7 @@ ArenaPush_(arena *Arena, size_t NumBytes, size_t Alignment)
     }
     size_t BytesToNextAlignment = GetBytesToNextAlignment(*Arena, Alignment);
     size_t NumBytesWithAlignment = NumBytes + BytesToNextAlignment;
-    assert(Arena->Used+NumBytesWithAlignment <= Arena->Size);
+    Assert(Arena->Used+NumBytesWithAlignment <= Arena->Size);
     void *Result = Arena->pBase + Arena->Used + BytesToNextAlignment;
     Arena->Used += NumBytesWithAlignment;
 
@@ -471,12 +477,13 @@ struct bitmap_header
 struct saved_project
 {
     char MagicNumber[4];
-    int VersionNumber;
-    v2i TileMapDimensions;
-    size_t MetaBitmapSize;
-    int TileTypesArraySize;
-    size_t TileTypesOffset;
-    size_t TileValuesOffset;
+    s32 VersionNumber;
+    s32 TilesInWorldX;
+    s32 TilesInWorldY;
+    s32 MetaBitmapSize;
+    s32 TileTypesArraySize;
+    s32 TileTypesArrayOffset;
+    s32 TileValuesArrayOffset;
 };
 #pragma pack(pop)
 

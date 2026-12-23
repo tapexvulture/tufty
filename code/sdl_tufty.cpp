@@ -231,7 +231,7 @@ struct sdl_get_file_path_info
 static void SDLCALL
 SDLDialogCallback(void *pUserData, const char * const *ppFileList, int Filter)
 {
-    sdl_dialog_result *pResult = (sdl_dialog_result *)pUserData;
+    sdl_get_file_path_info *pResult = (sdl_get_file_path_info *)pUserData;
 
     // ppFileList is 0 on error, and its first entry is 0 if the user
     //      cancelled. Otherwise the first entry is the chosen path, 
@@ -301,12 +301,12 @@ DEBUG_PLATFORM_GET_FILE_PATH_FROM_DIALOG(DEBUGPlatformGetFilePathFromDialog)
 
     if (IsSave) {
         int FilterCount = (int)ArrayCount(gSaveFilters);
-        SDL_ShowSaveFileDialog(SDLDialogCallback, &Result, pgWindow,
+        SDL_ShowSaveFileDialog(SDLDialogCallback, &GetFilePathInfo, pgWindow,
                                gSaveFilters, FilterCount, 0);
     }
     else {
         int FilterCount = (int)ArrayCount(gLoadFilters);
-        SDL_ShowOpenFileDialog(SDLDialogCallback, &Result, pgWindow,
+        SDL_ShowOpenFileDialog(SDLDialogCallback, &GetFilePathInfo, pgWindow,
                                gLoadFilters, FilterCount, 0, false);
     }
 
