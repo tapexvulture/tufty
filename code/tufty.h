@@ -22,10 +22,10 @@
 //      value of a macro in the debugger
 static const f32 gBaseTileSideM = 1.4f;
 static const f32 gBaseTileSidePx = 64.0f;
-static const s32 gTilesInWorldY = 221.0f;
-static const s32 gTilesInWorldX = 393.0f;
+static const f32 gTilesInWorldY = 221.0f;
+static const f32 gTilesInWorldX = 393.0f;
 static const size_t gTotalTilesInWorld = (size_t)(gTilesInWorldY * gTilesInWorldX);
-static const size_t gTilesInWorldNumBytes = gTotalTilesInWorld * sizeof(s32);
+static const size_t gTileValuesAllocSize = ((gTotalTilesInWorld * sizeof(s32) / Kilobytes(1)) + 1) * Kilobytes(1);
 static const f32 gMetersInWorldY = gBaseTileSideM * gTilesInWorldY;
 static const f32 gMetersInWorldX = gBaseTileSideM * gTilesInWorldX;
 static const s32 gEasyFontMaxCharacterSizeInBytes = 300;
@@ -757,7 +757,7 @@ struct game_state
     arena FailBitmapsArena;
     meta_bitmap *pBagel;
     editor_state EditorState;
-    tile_map Tilemap;
+    tile_map TileMap;
     player Player;
     s32 ZoomLevel;
 };

@@ -43,7 +43,7 @@ ReadUndoStep(undo_state *pUndoState, int Idx)
 static void
 WriteUndoStep(undo_step *pWriteHere, const s32 *pTileValues)
 {
-    memcpy(pWriteHere->TileValues, pTileValues, (size_t)gTilesInWorldNumBytes);
+    memcpy(pWriteHere->TileValues, pTileValues, (size_t)gTileValuesAllocSize);
 }
 
 static undo_step *
@@ -116,5 +116,5 @@ UndoRedoAndGetTheStep(undo_state *pUndoState, int NewUndoStepIdx)
 static void
 UpdateTilemapAfterEditorExit(tile_map *pTilemap, undo_step UndoStepToCopy)
 {
-    memcpy(pTilemap->pTileValues, UndoStepToCopy.TileValues, gTilesInWorldNumBytes);
+    memcpy(pTilemap->pTileValues, UndoStepToCopy.TileValues, gTileValuesAllocSize);
 }

@@ -256,6 +256,33 @@ ComputeVeloUpdate(v2f Acceleration, f32 dtForFrame)
     return Result;
 }
 
+static void
+InitTiles(game_state *pGameState, arena *pTransArena, s32 MaxTileTypes, 
+          size_t PixelsArenaSize, b32 RandomizeTiles)
+{
+    arena *pWorldArena = &pGameState->WorldArena;
+    tile_map *pTileMap = &pGameState->TileMap;
+    arr_meta_bitmap *pTileTypes = &pTileMap->TileTypes;
+    
+    pTileTypes->Data = PushArray(pWorldArena, meta_bitmap, MaxTileTypes);
+    InitSubArena(&pTileTypes->PixelsArena, pWorldArena, PixelsArenaSize);
+    pTileTypes->Capacity = MaxTileTypes;
+    pTileMap->ReloadState.WaitState = READY_TO_RELOAD;
+    LoadTileBitmapsDir(pTileMap, pTransArena);
+
+    InitSubArena(&pTileMap->TileValuesArena, pWorldArena, gTileValuesAllocSize);
+    pTileMap->pTileValues = PushArray(&pTileMap->TileValuesArena, s32, gTotalTilesInWorld);
+    
+    if (RandomizeTiles) {
+        for (int i = 0; i < gTotalTilesInWorld; ++i) {
+            if (RandomF64InRange(&pGameState->RandomSeries, 0.0, 1.0) <= 0.33f) {
+                pTileMap->pTileValues[i] = 
+                    RandomS32InRange(&pGameState->RandomSeries, 1, pTileTypes->CountNonEmptySlots());
+            }
+        }
+    }
+}
+
 /************************* @FunctionsEnd **************************/
 
 // Resolution of backbuffer or framebuffer is 1920 x 1080
@@ -267,7 +294,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     arena *pTransArena = (arena *)pMemory->pTransientStorage;
 
     // Convenience pointers
-    tile_map *pTilemap = &pGameState->Tilemap;
+    tile_map *pTilemap = &pGameState->TileMap;
     player *pPlayer = &pGameState->Player;
     undo_state *pUndoState = &pGameState->EditorState.UndoState;
 
@@ -311,39 +338,33 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         }
         ActuallyLoadBitmap(pGameState->pBagel);
 
-        // Tiles: TileTypes
+        // Tiles
         s32 MaxTileTypes = 20;
-        pTilemap->TileTypes.Data = PushArray(pWorldArena, meta_bitmap, MaxTileTypes);
-        InitSubArena(&pTilemap->TileTypes.PixelsArena, pWorldArena, Megabytes(4));
-        arr_meta_bitmap *pTileTypes = &pTilemap->TileTypes;
-        pTileTypes->Capacity = MaxTileTypes;
-        pTileTypes->NextEmptySlot = 1;
-        pTilemap->ReloadState.WaitState = READY_TO_RELOAD;
-        LoadTileBitmapsDir(pTilemap, pTransArena);
-
-        // Tiles: TileValues
-        // Compute bytes needed to store tile values for all the tiles in the world, rounded up to the nearest kb:
-        int KbForAllTileValuesInWorld = gTilesInWorldNumBytes / Kilobytes(1);
-        ++KbForAllTileValuesInWorld;
-        InitSubArena(&pTilemap->TileValuesArena, pWorldArena, Kilobytes(KbForAllTileValuesInWorld));
-        pTilemap->pTileValues = PushArray(&pTilemap->TileValuesArena, s32, gTotalTilesInWorld);
+        size_t PixelsArenaSize = Megabytes(4);
+        b32 RandomizeTiles = true;
+        InitTiles(pGameState, pTransArena, MaxTileTypes, PixelsArenaSize, RandomizeTiles);
+        // pTilemap->TileTypes.Data = PushArray(pWorldArena, meta_bitmap, MaxTileTypes);
+        // InitSubArena(&pTilemap->TileTypes.PixelsArena, pWorldArena, Megabytes(4));
+        // arr_meta_bitmap *pTileTypes = &pTilemap->TileTypes;
+        // pTileTypes->Capacity = MaxTileTypes;
+        // pTileTypes->NextEmptySlot = 1;
+        // pTilemap->ReloadState.WaitState = READY_TO_RELOAD;
+        // LoadTileBitmapsDir(pTilemap, pTransArena);
+        //
+        // // Tiles: TileValues
+        // // Compute bytes needed to store tile values for all the tiles in the world, rounded up to the nearest kb:
+        // int KbForAllTileValuesInWorld = gTilesInWorldNumBytes / Kilobytes(1);
+        // ++KbForAllTileValuesInWorld;
+        // InitSubArena(&pTilemap->TileValuesArena, pWorldArena, Kilobytes(KbForAllTileValuesInWorld));
+        // pTilemap->pTileValues = PushArray(&pTilemap->TileValuesArena, s32, gTotalTilesInWorld);
 
         // @RandomTiles
         // Randomly assign tile values as test; tiles have 1/3 chance of being a tile
-#if 1
-        for (int NthTile = 0; NthTile < gTotalTilesInWorld; ++NthTile) {
-            if (RandomF64InRange(&pGameState->RandomSeries, 0.0, 1.0) <= 0.33f) {
-                pTilemap->pTileValues[NthTile] = 
-                    RandomS32InRange(&pGameState->RandomSeries, 1, pTileTypes->CountNonEmptySlots());
-            }
-        }
-#endif
-
 
         // Undo state
-        InitSubArena(&pGameState->EditorState.UndoState.UndoStepsArena, pWorldArena, Kilobytes(KbForAllTileValuesInWorld) * gMaxUndoSteps);
+        InitSubArena(&pGameState->EditorState.UndoState.UndoStepsArena, pWorldArena, gTileValuesAllocSize * gMaxUndoSteps);
         // Need to update this every time we update what is included in an undo step
-        InitSubArena(&pGameState->EditorState.UndoState.SingleFrameUndoArena, pWorldArena, Kilobytes(KbForAllTileValuesInWorld) * 2);
+        InitSubArena(&pGameState->EditorState.UndoState.SingleFrameUndoArena, pWorldArena, gTileValuesAllocSize * 2);
 
         // Player animations
         InitSubArena(&pPlayer->AnimationsArena, pWorldArena, Megabytes(1));
@@ -584,7 +605,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     }
     // Note MoveDown is the "S" key
     if (gpKeyboardController->MoveDown.EndedDown && gpDevKeys->Ctrl.EndedDown) {
-        SaveProject(pTilemap, pPlayer, pTransArena);
+        // SaveProject(pTilemap, pPlayer, pTransArena);
     }
 
     // and ActionRight is the "L" key

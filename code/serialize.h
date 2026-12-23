@@ -1,80 +1,80 @@
 #pragma once
 #include "tufty.h"
 
-static size_t
-SaveProject(tile_map *pTileMap, player *pPlayer, arena *pTransArena)
-{
-    // If we successfully got a filepath from the OS file dialog and wrote the project to a file,
-    //      this function returns the number of bytes written to that file. If we didn't have
-    //      anything to write (e.g., empty project), or some failure occurred along the way,
-    //      we return 0. The caller can interpret this in whichever way they choose.
-
-    size_t Result = 0;
-
-    // On Windows we call GetSaveFileNameA. It returns either nonzero or zero.
-    //      The return value is NONZERO if: 
-    //              - the user specifies a filepath, and 
-    //              - clicks the OK button, and
-    //              - the function is successful.
-    //      The return value is ZERO if:
-    //              - the user cancels, or
-    //              - the user closes the dialog box, or
-    //              - an error, such as the file name buffer being too small, occurred.
-    char *pSavepath = PushArray(pTransArena, char, gNullStringLen);
-    int GetFilePathResult = fpGetFilePathFromDialog(pSavepath, gNullStringLen, true);
-    if (GetFilePathResult == 0) { 
-        return 0;
-    }
-
-    arena OutfileArena;
-    InitSubArena(&OutfileArena, pTransArena, Megabytes(1));
-    arena *pOutfileArena = &OutfileArena;
-    saved_project *pHeader = PushPackedStruct(pOutfileArena, saved_project);
-
-    // Magic number
-    char *pMagicNumber = "TUFT";
-    size_t MagicNumberSize = strnlen(pMagicNumber, gNullStringLen);
-    assert(MagicNumberSize == 4);
-    for (int NthLetter = 0; NthLetter < MagicNumberSize; ++NthLetter) {
-        pHeader->MagicNumber[NthLetter] = pMagicNumber[NthLetter];
-    }
-
-    // Fields we can just copy    
-    pHeader->NumTileTypes = pTileMap->TileTypes.CountNonEmptySlots();
-
-    // Tile type filepaths
-    pHeader->TileTypesOffset = pOutfileArena->Used;
-    arr_meta_bitmap *pTypes = &pTileMap->TileTypes;
-    for (int Slot = 0; Slot < pTypes->Capacity; ++Slot) {
-        meta_bitmap *pIt = pTypes->Get(Slot);
-        if (pIt->IsEmpty() == false) {
-            size_t FilePathLen = strlen(pIt->FilePath);
-            ++FilePathLen;
-            char *FilePathBufferInOutfile = PushPackedArray(pOutfileArena, char, FilePathLen);
-            snprintf(FilePathBufferInOutfile, FilePathLen, "%s", pIt->FilePath);
-        }
-    }
-
-    // Tile values
-    pHeader->TileValuesOffset = pOutfileArena->Used;
-    s32 *TileValuesInOutfile = PushPackedArray(pOutfileArena, s32, gTotalTilesInWorld);
-    memcpy(TileValuesInOutfile, pTileMap->pTileValues, gTilesInWorldNumBytes);
-
-    // Write file
-    size_t NumBytesToWrite = pOutfileArena->Used;
-
-    // TODO(AARON): On Windows we have updated WriteEntireFile to return the number of bytes the file wrote,
-    //      so that we can return that from this function.
-    size_t BytesWritten = fpWriteEntireFile(pSavepath, NumBytesToWrite, pOutfileArena->pBase);
-    if (BytesWritten != NumBytesToWrite) {
-        Result = 0;
-    }
-    else {
-        Result = BytesWritten;
-    }
-
-    return Result;
-}
+// static size_t
+// SaveProject(tile_map *pTileMap, player *pPlayer, arena *pTransArena)
+// {
+//     // If we successfully got a filepath from the OS file dialog and wrote the project to a file,
+//     //      this function returns the number of bytes written to that file. If we didn't have
+//     //      anything to write (e.g., empty project), or some failure occurred along the way,
+//     //      we return 0. The caller can interpret this in whichever way they choose.
+//
+//     size_t Result = 0;
+//
+//     // On Windows we call GetSaveFileNameA. It returns either nonzero or zero.
+//     //      The return value is NONZERO if: 
+//     //              - the user specifies a filepath, and 
+//     //              - clicks the OK button, and
+//     //              - the function is successful.
+//     //      The return value is ZERO if:
+//     //              - the user cancels, or
+//     //              - the user closes the dialog box, or
+//     //              - an error, such as the file name buffer being too small, occurred.
+//     char *pSavepath = PushArray(pTransArena, char, gNullStringLen);
+//     int GetFilePathResult = fpGetFilePathFromDialog(pSavepath, gNullStringLen, true);
+//     if (GetFilePathResult == 0) { 
+//         return 0;
+//     }
+//
+//     arena OutfileArena;
+//     InitSubArena(&OutfileArena, pTransArena, Megabytes(1));
+//     arena *pOutfileArena = &OutfileArena;
+//     saved_project *pHeader = PushPackedStruct(pOutfileArena, saved_project);
+//
+//     // Magic number
+//     char *pMagicNumber = "TUFT";
+//     size_t MagicNumberSize = strnlen(pMagicNumber, gNullStringLen);
+//     assert(MagicNumberSize == 4);
+//     for (int NthLetter = 0; NthLetter < MagicNumberSize; ++NthLetter) {
+//         pHeader->MagicNumber[NthLetter] = pMagicNumber[NthLetter];
+//     }
+//
+//     // Fields we can just copy    
+//     pHeader->NumTileTypes = pTileMap->TileTypes.CountNonEmptySlots();
+//
+//     // Tile type filepaths
+//     pHeader->TileTypesOffset = pOutfileArena->Used;
+//     arr_meta_bitmap *pTypes = &pTileMap->TileTypes;
+//     for (int Slot = 0; Slot < pTypes->Capacity; ++Slot) {
+//         meta_bitmap *pIt = pTypes->Get(Slot);
+//         if (pIt->IsEmpty() == false) {
+//             size_t FilePathLen = strlen(pIt->FilePath);
+//             ++FilePathLen;
+//             char *FilePathBufferInOutfile = PushPackedArray(pOutfileArena, char, FilePathLen);
+//             snprintf(FilePathBufferInOutfile, FilePathLen, "%s", pIt->FilePath);
+//         }
+//     }
+//
+//     // Tile values
+//     pHeader->TileValuesOffset = pOutfileArena->Used;
+//     s32 *TileValuesInOutfile = PushPackedArray(pOutfileArena, s32, gTotalTilesInWorld);
+//     memcpy(TileValuesInOutfile, pTileMap->pTileValues, gTilesInWorldNumBytes);
+//
+//     // Write file
+//     size_t NumBytesToWrite = pOutfileArena->Used;
+//
+//     // TODO(AARON): On Windows we have updated WriteEntireFile to return the number of bytes the file wrote,
+//     //      so that we can return that from this function.
+//     size_t BytesWritten = fpWriteEntireFile(pSavepath, NumBytesToWrite, pOutfileArena->pBase);
+//     if (BytesWritten != NumBytesToWrite) {
+//         Result = 0;
+//     }
+//     else {
+//         Result = BytesWritten;
+//     }
+//
+//     return Result;
+// }
 
 static size_t
 LoadProject(player *pPlayer, tile_map *pTileMap, arena *pTransArena)

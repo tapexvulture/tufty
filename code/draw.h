@@ -301,7 +301,7 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
 {
     editor_state *pEditorState = &pGameState->EditorState;
     undo_state *pUndoState = &pEditorState->UndoState;
-    tile_map *pTileMap = &pGameState->Tilemap;
+    tile_map *pTileMap = &pGameState->TileMap;
     arr_meta_bitmap *pTileTypes = &pTileMap->TileTypes;
 
     ResetArena(&pUndoState->SingleFrameUndoArena);
