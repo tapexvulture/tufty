@@ -294,7 +294,7 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     arena *pTransArena = (arena *)pMemory->pTransientStorage;
 
     // Convenience pointers
-    tile_map *pTilemap = &pGameState->TileMap;
+    tile_map *pTileMap = &pGameState->TileMap;
     player *pPlayer = &pGameState->Player;
     undo_state *pUndoState = &pGameState->EditorState.UndoState;
 
@@ -369,8 +369,8 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         // Player animations
         InitSubArena(&pPlayer->AnimationsArena, pWorldArena, Megabytes(1));
 
-        pUndoState->UndoStepsArr[0] = PushNewUndoStep(&pUndoState->UndoStepsArena);
-        WriteUndoStep(pUndoState->UndoStepsArr[0], pTilemap->pTileValues);
+        // Init undo state
+        ResetUndoState(pGameState);
 
         // PLAYER
         for (int Facing = 0; Facing < 4; ++Facing) {
@@ -430,14 +430,14 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     //          If the times differ, we store the new time and set a ReadyToReload variable to true.
     //          Then we reload after three frames have elapsed.
     u64 CheckTilesUpdateTime = fpGetDirWriteTime("tiles");
-    pTilemap->ReloadState = GetUpdatedReloadState(CheckTilesUpdateTime, pTilemap->ReloadState);
-    if (pTilemap->ReloadState.WaitState == READY_TO_RELOAD) {
-        LoadTileBitmapsDir(pTilemap, pTransArena);
+    pTileMap->ReloadState = GetUpdatedReloadState(CheckTilesUpdateTime, pTileMap->ReloadState);
+    if (pTileMap->ReloadState.WaitState == READY_TO_RELOAD) {
+        LoadTileBitmapsDir(pTileMap, pTransArena);
     }
     else {
         // If we're not planning to reload all bitmaps on the next frame, check each bitmap
         //      individually to see if that bitmap has been updated.
-        arr_meta_bitmap *pTileTypes = &pTilemap->TileTypes;
+        arr_meta_bitmap *pTileTypes = &pTileMap->TileTypes;
         for (int Slot = 0; Slot < pTileTypes->Capacity; ++Slot) {
             ReloadBitmapIfChanged(pTileTypes, Slot);
         }
@@ -550,9 +550,9 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
                                 CeilingF32ToS32(WorldMOfBottomRightPixel.Y / gBaseTileSideM)};
     for (int Y = StartTile.Y; Y <= DoNotCrossTile.Y; ++Y) {
         for (int X = StartTile.X; X <= DoNotCrossTile.X; ++X) {
-            s32 TileValue = GetTileValue(pTilemap->pTileValues, v2i{X,Y});
+            s32 TileValue = GetTileValue(pTileMap->pTileValues, v2i{X,Y});
             if (TileValue > 0) {
-                meta_bitmap *pMetaBmp = pTilemap->TileTypes.Get(TileValue);
+                meta_bitmap *pMetaBmp = pTileMap->TileTypes.Get(TileValue);
                 bitmap *pToDraw = &pMetaBmp->Bitmap;
                 v2f DrawMinWorldM = GetWorldMFromTileCoord( v2i{X,Y} );
                 v2f DrawMinScreenPx = GetScreenPxFromWorldM(DrawMinWorldM, pRenderParams);
@@ -601,16 +601,16 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         }
 
         undo_step Result = DrawTileEditor(&WrappedOsFramebuf, pGameState, pTransArena, pRenderParams, pInput->dtForFrame);
-        UpdateTilemapAfterEditorExit(pTilemap, Result);
+        UpdateTilemapAfterEditorExit(pTileMap, Result);
     }
     // Note MoveDown is the "S" key
     if (gpKeyboardController->MoveDown.EndedDown && gpDevKeys->Ctrl.EndedDown) {
-        // SaveProject(pTilemap, pPlayer, pTransArena);
+        SaveProject(pTileMap, pTransArena);
     }
 
     // and ActionRight is the "L" key
     if (gpKeyboardController->ActionRight.EndedDown && gpDevKeys->Ctrl.EndedDown) {
-        LoadProject(pPlayer, pTilemap, pTransArena);
+        LoadProject(pGameState, pTransArena);
     }
 
     hsv_color Temp = RgbToHsv(rgb_color{0.3f, 0.9f, 0.6f, 1.0f});

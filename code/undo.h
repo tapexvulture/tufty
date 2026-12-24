@@ -43,7 +43,9 @@ ReadUndoStep(undo_state *pUndoState, int Idx)
 static void
 WriteUndoStep(undo_step *pWriteHere, const s32 *pTileValues)
 {
-    memcpy(pWriteHere->TileValues, pTileValues, (size_t)gTileValuesAllocSize);
+
+    size_t NumBytesToCopy = GetByteCountForTypedArray(s32, gTotalTilesInWorld);
+    memcpy(pWriteHere->TileValues, pTileValues, NumBytesToCopy);
 }
 
 static undo_step *
@@ -116,5 +118,20 @@ UndoRedoAndGetTheStep(undo_state *pUndoState, int NewUndoStepIdx)
 static void
 UpdateTilemapAfterEditorExit(tile_map *pTilemap, undo_step UndoStepToCopy)
 {
-    memcpy(pTilemap->pTileValues, UndoStepToCopy.TileValues, gTileValuesAllocSize);
+    size_t NumBytesToCopy = GetByteCountForTypedArray(s32, gTotalTilesInWorld);
+    memcpy(pTilemap->pTileValues, UndoStepToCopy.TileValues, NumBytesToCopy);
+}
+
+static void
+ResetUndoState(game_state *pGameState)
+{
+    undo_state *pUndoState = &pGameState->EditorState.UndoState;
+    ResetArena(&pUndoState->UndoStepsArena);
+    for (int i = 0; i < gMaxUndoSteps; ++i) {
+        pUndoState->UndoStepsArr[i] = nullptr;
+    }
+    pUndoState->HeadIdx = 0;
+    pUndoState->CurrIdx = 0;
+    pUndoState->UndoStepsArr[0] = PushNewUndoStep(&pUndoState->UndoStepsArena);
+    WriteUndoStep(pUndoState->UndoStepsArr[0], pGameState->TileMap.pTileValues);
 }

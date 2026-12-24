@@ -332,7 +332,8 @@ struct arr_meta_bitmap
     void
     SetEmpty(int Idx) 
     {
-        if(Idx < Capacity) {
+        Assert(Idx >= 0);
+        if (Idx < Capacity) {
             Data[Idx] = {};
         }
     }
