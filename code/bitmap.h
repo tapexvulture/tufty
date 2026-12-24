@@ -198,16 +198,15 @@ UpdateBitmapList(meta_bitmap *pMetaBitmapsList,
 }
 
 static void
-LoadTileBitmapsDir(tile_map *pTilemap, arena *pTransArena)
+LoadTileBitmapsDir(tile_map *pTileMap, arena *pTransArena)
 {
-    arr_meta_bitmap *pTileTypes = &pTilemap->TileTypes;
+    // Always update the last write time immediately so we don't keep trying
+    //      every frame in the case that we encounter a failure condition below
+    //      (too many tiles in the dir or zero tiles in the dir)
+    pTileMap->ReloadState.LastWriteTime = fpGetDirWriteTime("tiles");
+
+    arr_meta_bitmap *pTileTypes = &pTileMap->TileTypes;
     ResetArena(&pTileTypes->PixelsArena);
-
-    // Ensure zeroth slot is always empty
-    pTileTypes->SetEmpty(0);
-
-    // Clear bitmap structs in tile types array
-    pTileTypes->ClearButLeaveFilePaths();
 
     buffer OsFileNames;
     OsFileNames.Size = pTileTypes->Capacity * gNullStringLen;
@@ -216,11 +215,21 @@ LoadTileBitmapsDir(tile_map *pTilemap, arena *pTransArena)
     fpGetListOfDirContents(&OsFileNames, "tiles", &NumFilesFound);
 
     if (NumFilesFound >= pTileTypes->Capacity) {
-        assert(!"Too many tile types");
-    }
-    if (NumFilesFound == 0) {
+        Report("Number of files in tiles directory (%d) exceeds maximum capacity (%d). "
+               "Remove some files from the directory and try again.", NumFilesFound, pTileTypes->Capacity-1);
         return;
     }
+    if (NumFilesFound == 0) {
+        // We don't want to notify here; any time there are no tiles in the directory,
+        //      it's likely they were all removed intentionally.
+        return;
+    }
+
+    // Ensure zeroth slot is always empty
+    pTileTypes->SetEmpty(0);
+
+    // Clear bitmap structs in tile types array
+    pTileTypes->ClearButLeaveFilePaths();
 
     found_filepath *pOsFilePaths = MakeOsFilePathsList(pTransArena, OsFileNames, NumFilesFound, "tiles");
     pTileTypes->UpdateBitmapList(pOsFilePaths, NumFilesFound);
@@ -232,7 +241,6 @@ LoadTileBitmapsDir(tile_map *pTilemap, arena *pTransArena)
         }
     }
 
-    pTilemap->ReloadState.LastWriteTime = fpGetDirWriteTime("tiles");
 }
 
 static void

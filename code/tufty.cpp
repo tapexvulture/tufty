@@ -473,9 +473,6 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         pGameState->ZoomLevel < MAX_ZOOM_STEPS_FROM_ZERO) {
             pGameState->ZoomLevel += 1;
     }
-    if ((Acceleration.X != 0) && (Acceleration.Y != 0)) {
-        Acceleration *= 0.707106781187f;
-    }
 
     /************************* @Physics **************************/
     if (gFreeCameraIsActive) {
