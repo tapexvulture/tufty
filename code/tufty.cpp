@@ -629,6 +629,14 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         pDebugStrings->PushAdHoc(pTransArena, "Mouse Tile X = --\nMouse Tile Y = --");
     }
     pDebugStrings->PushAdHoc(pTransArena, "TACO REDPANDA BOOK HAPPY YAY");
+    pDebugStrings->PushAdHoc(pTransArena, "BABY DRAGON BABY DRAGON");
+    pDebugStrings->PushAdHoc(pTransArena, "1");
+    pDebugStrings->PushAdHoc(pTransArena, "2");
+    pDebugStrings->PushAdHoc(pTransArena, "3");
+    pDebugStrings->PushAdHoc(pTransArena, "NUH NUH NUH NUH BABY DRAGON");
+    pDebugStrings->PushAdHoc(pTransArena, "YOU");
+    pDebugStrings->PushAdHoc(pTransArena, "AND");
+    pDebugStrings->PushAdHoc(pTransArena, "ME");
     const camera_state *pCamState = &pGameState->EditorState.CameraState;
     if (gFreeCameraIsActive) {
         pDebugStrings->PushAdHoc(pTransArena, "FreeCam Pos X = %.1f\nFreeCam Pos Y = %.1f", pCamState->Pos.X, pCamState->Pos.Y);

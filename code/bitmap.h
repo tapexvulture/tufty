@@ -206,7 +206,6 @@ LoadTileBitmapsDir(tile_map *pTileMap, arena *pTransArena)
     pTileMap->ReloadState.LastWriteTime = fpGetDirWriteTime("tiles");
 
     arr_meta_bitmap *pTileTypes = &pTileMap->TileTypes;
-    ResetArena(&pTileTypes->PixelsArena);
 
     buffer OsFileNames;
     OsFileNames.Size = pTileTypes->Capacity * gNullStringLen;
@@ -227,7 +226,7 @@ LoadTileBitmapsDir(tile_map *pTileMap, arena *pTransArena)
 
     // Ensure zeroth slot is always empty
     pTileTypes->SetEmpty(0);
-
+    ResetArena(&pTileTypes->PixelsArena);
     // Clear bitmap structs in tile types array
     pTileTypes->ClearButLeaveFilePaths();
 
@@ -240,7 +239,6 @@ LoadTileBitmapsDir(tile_map *pTileMap, arena *pTransArena)
             ActuallyLoadBitmap(pIt);
         }
     }
-
 }
 
 static void
