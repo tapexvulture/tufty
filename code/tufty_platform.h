@@ -5,6 +5,22 @@ extern "C" {
 
 #include <stdint.h>
 #include <cassert>
+#include <stddef.h>
+
+#define PLATFORM_ASSERT_FAILED(name) void name(const char *pExpression, const char *pFile, int Line)
+    typedef PLATFORM_ASSERT_FAILED(platform_assert_failed);
+
+    // For actual bugs, when the code is wrong: Stops the program with a message box,
+    //      including in the artist's builds. It has to be a macro so it can capture
+    //      the expression's text, the file, and the line. Each side (game, platform)
+    //      provides its own fpAssertFailed.
+#define Assert(Expression) \
+    do { \
+        if (!(Expression)) { \
+            fpAssertFailed(#Expression, __FILE__, __LINE__); \
+        } \
+    } while (0)
+static platform_assert_failed *fpAssertFailed;
 
 typedef uint8_t u8;
 typedef uint16_t u16;
@@ -34,7 +50,7 @@ typedef size_t size_t;
 u32
 SafeTruncateU64ToU32(u64 SixtyFour)
 {
-    assert(SixtyFour <= 0xFFFFFFFF);
+    Assert(SixtyFour <= 0xFFFFFFFF);
     u32 Result = (u32)SixtyFour;
 
     return(Result);
@@ -124,20 +140,6 @@ typedef DEBUG_READ_CPU_TIMER(debug_read_cpu_timer);
 #define PLATFORM_SHOW_MESSAGE_BOX(name) void name(const char *pTitle, const char *pMessage)
 typedef PLATFORM_SHOW_MESSAGE_BOX(platform_show_message_box);
 
-#define PLATFORM_ASSERT_FAILED(name) void name(const char *pExpression, const char *pFile, int Line)
-typedef PLATFORM_ASSERT_FAILED(platform_assert_failed);
-
-// For actual bugs, when the code is wrong: Stops the program with a message box,
-//      including in the artist's builds. It has to be a macro so it can capture
-//      the expression's text, the file, and the line. Each side (game, platform)
-//      provides its own fpAssertFailed.
-#define Assert(Expression) \
-    do { \
-        if (!(Expression)) { \
-            fpAssertFailed(#Expression, __FILE__, __LINE__); \
-        } \
-    } while (0)
-
 // *** SERVICES THE GAME PROVIDES TO THE PLATFORM ***
 
 typedef struct game_offscreen_buffer
@@ -171,7 +173,7 @@ typedef struct game_controller_input
 
     union
     {
-        game_button_state Buttons[14];
+        game_button_state Buttons[15];
         struct
         {
             game_button_state MoveUp;
@@ -194,9 +196,19 @@ typedef struct game_controller_input
             game_button_state ZoomOut;
 
             game_button_state FreeCamera;
+
+            // All new controller buttons go above this line
+            game_button_state Terminator;
         };
     };
 } game_controller_input;
+
+static const size_t GameControllerInputButtonCount = 
+    (offsetof(game_controller_input, Terminator) - offsetof(game_controller_input, Buttons)) / sizeof(game_button_state);
+
+static const size_t GameControllerInputArrayLen = sizeof(game_controller_input::Buttons) / sizeof(game_button_state);
+
+static_assert(GameControllerInputButtonCount == GameControllerInputArrayLen, "Wrong length declaration for game_controller_input array");
 
 typedef struct game_mouse_input
 {
@@ -213,9 +225,19 @@ typedef struct game_mouse_input
             game_button_state Primary;
             game_button_state WheelClick;
             game_button_state Secondary;
+
+            // All new mouse buttons go above this line
+            game_button_state Terminator;
         };
     };
 } game_mouse_input;
+
+static const size_t GameMouseInputButtonCount = 
+(offsetof(game_mouse_input, Terminator) - offsetof(game_mouse_input, Buttons)) / sizeof(game_button_state);
+
+static const size_t GameMouseInputArrayLen = sizeof(game_mouse_input::Buttons) / sizeof(game_button_state);
+
+static_assert(GameMouseInputButtonCount == GameMouseInputArrayLen, "Wrong length declaration for game_mouse_input array");
 
 typedef struct dev_keys
 {
@@ -243,9 +265,19 @@ typedef struct dev_keys
             // On Mac we sub in the Command key for Control, and ignore presses on
             //      the literal Control key on the Mac keyboard.
             game_button_state Ctrl;
+
+            // All new dev keys go above this line
+            game_button_state Terminator;
         };
     };
 } dev_keys;
+
+static const size_t DevKeysButtonCount = 
+    (offsetof(dev_keys, Terminator) - offsetof(dev_keys, Keys)) / sizeof(game_button_state);
+
+static const size_t DevKeysArrayLen = sizeof(dev_keys::Keys) / sizeof(game_button_state);
+
+static_assert(DevKeysButtonCount == DevKeysArrayLen, "Wrong length declaration for dev_keys array");
 
 typedef struct game_input
 {
@@ -262,7 +294,7 @@ typedef struct game_input
 game_controller_input *
 GetController(game_input *Input, int ControllerIdx)
 {
-    assert(ControllerIdx < ArrayCount(Input->Controllers));
+    Assert(ControllerIdx < ArrayCount(Input->Controllers));
 
     game_controller_input *Result = &Input->Controllers[ControllerIdx];
 

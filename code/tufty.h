@@ -48,7 +48,6 @@ static debug_platform_get_file_path_from_dialog *fpGetFilePathFromDialog;
 static debug_output *fpDebugOutput;
 static debug_read_cpu_timer *fpReadCpuTimer;
 static platform_show_message_box *fpShowMessageBox;
-static platform_assert_failed *fpAssertFailed;
 
 static void
 Report(const char *pFormat, ...)
@@ -99,7 +98,7 @@ GetBytesToNextAlignment(arena Arena, size_t Alignment)
         BytesToNextAlignment = Alignment - (ResultPointer & AlignmentMask);
     }
 
-    assert(BytesToNextAlignment < Alignment);
+    Assert(BytesToNextAlignment < Alignment);
 
     return BytesToNextAlignment;
 }
@@ -127,7 +126,7 @@ ArenaPushZero_(arena *Arena, size_t NumBytes, size_t Alignment)
     }
     size_t BytesToNextAlignment = GetBytesToNextAlignment(*Arena, Alignment);
     size_t NumBytesWithAlignment = NumBytes + BytesToNextAlignment;
-    assert(Arena->Used+NumBytesWithAlignment <= Arena->Size);
+    Assert(Arena->Used+NumBytesWithAlignment <= Arena->Size);
     void *Result = Arena->pBase + Arena->Used + BytesToNextAlignment;
     memset(Result, 0, NumBytesWithAlignment);
     Arena->Used += NumBytesWithAlignment;
@@ -224,8 +223,8 @@ static int
 WriteFormatStringToBuffer(char *pBuf, int BufSize, const char *pFormat, va_list Args)
 {
     int BytesWritten = vsnprintf(pBuf, BufSize, pFormat, Args);
-    assert(BytesWritten > 0); // Assume we never want to write an empty string
-    assert(BytesWritten <= BufSize);
+    Assert(BytesWritten > 0); // Assume we never want to write an empty string
+    Assert(BytesWritten <= BufSize);
     return BytesWritten;
 }
 
@@ -509,15 +508,13 @@ ParseBitmapHeader(bitmap *Bitmap)
 }
 
 static void
-ParseBitmapHeader_(bitmap *Bitmap)
+ParseBitmapHeader_(bitmap *pBitmap)
 {
-    bitmap_header *Header = (bitmap_header *)Bitmap->Buffer.Data;
-    assert(Header->BitsPerPixel == 32);
-    assert(Header->Height > 0);
-    Bitmap->Pixels = Bitmap->Buffer.Data + Header->DataOffset;
-    Bitmap->Pitch = Header->Width * BPP;
-    Bitmap->Height = Header->Height;
-    Bitmap->Width = Header->Width;
+    bitmap_header *pHeader = (bitmap_header *)pBitmap->Buffer.Data;
+    pBitmap->Pixels = pBitmap->Buffer.Data + pHeader->DataOffset;
+    pBitmap->Pitch = pHeader->Width * BPP;
+    pBitmap->Height = pHeader->Height;
+    pBitmap->Width = pHeader->Width;
 }
 
 struct facing_bitmaps

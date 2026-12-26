@@ -4,7 +4,7 @@
 static int
 GetCanonUndoIndex(int OriginIdx, int Step)
 {
-    assert(Step == 1 || Step == -1);
+    Assert(Step == 1 || Step == -1);
 
     // This is a ring buffer that allows the undo index to be incremented and decremented. 
     // An example to follow as we compute this:
@@ -121,7 +121,6 @@ UpdateTilemapAfterEditorExit(tile_map *pTilemap, undo_step UndoStepToCopy)
     size_t NumBytesToCopy = GetByteCountForTypedArray(s32, gTotalTilesInWorld);
     memcpy(pTilemap->pTileValues, UndoStepToCopy.TileValues, NumBytesToCopy);
 }
-
 static void
 ResetUndoState(game_state *pGameState)
 {

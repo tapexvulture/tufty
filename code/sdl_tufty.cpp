@@ -22,7 +22,6 @@
 #include "tufty_platform.h"
 
 static PLATFORM_ASSERT_FAILED(SDLAssertFailed);
-static platform_assert_failed *fpAssertFailed = SDLAssertFailed;
 
 static b32 gRunning;
 static b32 gPause;
@@ -59,9 +58,10 @@ DEBUG_PLATFORM_GET_FILE_SIZE(DEBUGPlatformGetFileSize)
 
     SDL_PathInfo Info;
     b32 Found = SDL_GetPathInfo(pFilePath, &Info);
-    if (Found) {
+    if (Found && Info.size <= 0xFFFFFFFF) {
         Result = SafeTruncateU64ToU32(Info.size);
     }
+
 
     return Result;
 }
@@ -78,8 +78,13 @@ DEBUG_PLATFORM_READ_ENTIRE_FILE(DEBUGPlatformReadEntireFile)
     size_t Size = 0;
     void *pContents = SDL_LoadFile(pFileName, &Size);
     if (pContents) {
-        Result.Contents = pContents;
-        Result.ContentsSize = SafeTruncateU64ToU32(Size);
+        if (Size > 0xFFFFFFFF) {
+            SDL_free(pContents);
+        }
+        else {
+            Result.Contents = pContents;
+            Result.ContentsSize = SafeTruncateU64ToU32(Size);
+        }
     }
 
     return Result;
@@ -727,6 +732,9 @@ SDLGetMouseFramebufPosition(SDL_Renderer *pRenderer, game_mouse_input *pMouse)
 int
 main(int ArgCount, char **Args)
 {
+    // Point fpAssertFailed at SDLAssertFailed so that sdl_tufty.cpp can use the Assert macro
+    //      in the same way that tufty.cpp does
+    fpAssertFailed = SDLAssertFailed;
     pgSharedProfData = &gSharedProfData;
     BeginProfile();
 

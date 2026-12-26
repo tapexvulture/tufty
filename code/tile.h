@@ -28,7 +28,7 @@ TileCoordIsInsideTilemap(v2i TileCoord)
 static void
 SetTileValue(s32 *pTileValues, v2i TileToChange, s32 NewValue)
 {
-    assert(TileCoordIsInsideTilemap(TileToChange));
+    Assert(TileCoordIsInsideTilemap(TileToChange));
     s32 Coord1D = TileToChange.Y * gTilesInWorldX + TileToChange.X;
     pTileValues[Coord1D] = NewValue;
 }

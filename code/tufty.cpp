@@ -156,7 +156,7 @@ GetStartPos(start_pos StartPos)
 
         default:
         {
-            assert(!"Passed invalid start_pos enum");
+            Assert(!"Passed invalid start_pos enum");
         }
     }
     return Result;
@@ -335,6 +335,9 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         if (BagelSize) {
             pGameState->pBagel->Bitmap.Buffer.Size = BagelSize;
             pGameState->pBagel->Bitmap.Buffer.Data = PushArray(&pGameState->FailBitmapsArena, u8, BagelSize);
+        }
+        else {
+            Assert(!"bagel1.bmp missing from data/");
         }
         ActuallyLoadBitmap(pGameState->pBagel);
 
@@ -651,6 +654,6 @@ extern "C" GAME_GET_SOUND_SAMPLES(GameGetSoundSamples)
 {
     pgSharedProfData = pMemory->pgSharedProfData;
     fpReadCpuTimer = pMemory->fpDEBUGReadCpuTimer;
-    GameOutputSound(pSoundBuffer, 400);
+    // GameOutputSound(pSoundBuffer, 400);
 }
 ProfilerEndOfCompilationUnit;

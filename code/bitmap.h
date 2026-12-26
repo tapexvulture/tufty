@@ -36,7 +36,7 @@ GetPlayerArrMetaBitmapPtr(player *pPlayer, int FacingIdx)
 static void
 XorSwapU8(u8 *A, u8 *B)
 {
-    assert(A != B);
+    Assert(A != B);
     *A ^= *B;
     *B ^= *A;
     *A ^= *B;
@@ -44,7 +44,7 @@ XorSwapU8(u8 *A, u8 *B)
 static void
 XorSwapU32(u32 *A, u32 *B)
 {
-    assert(A != B);
+    Assert(A != B);
     *A ^= *B;
     *B ^= *A;
     *A ^= *B;
@@ -53,7 +53,7 @@ XorSwapU32(u32 *A, u32 *B)
 static void
 ActuallyLoadBitmap(meta_bitmap *pIt)
 {
-    assert(pIt->IsPresent());
+    Assert(pIt->IsPresent());
     fpReadFileInto(pIt->FilePath, (u32)pIt->Bitmap.Buffer.Size, pIt->Bitmap.Buffer.Data);
     bitmap *pBmp = &pIt->Bitmap;
     ParseBitmapHeader_(pBmp);
@@ -89,7 +89,7 @@ GetUpdatedReloadState(u64 const CheckOsWriteTime, const reload_state ReloadState
         }
     }
     else {
-        assert(ReloadState.WaitState == RELOADED);
+        Assert(ReloadState.WaitState == RELOADED);
         Result.WaitState = NOTHING;
     }
     return Result;

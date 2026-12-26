@@ -171,7 +171,7 @@ GetTileCoordsFromMouseCoords(const render_params *pRenderParams)
 static f32
 GetPixelsPerMeterForZoomLevel(s32 ZoomLevel)
 {
-    assert(-2 <= ZoomLevel && 2 >= ZoomLevel);
+    Assert(-2 <= ZoomLevel && 2 >= ZoomLevel);
     f32 TileSidePx = (f32)(16 << (ZoomLevel + 2));
     f32 Result = TileSidePx / gBaseTileSideM;
 
