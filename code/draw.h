@@ -544,7 +544,7 @@ DrawTileEditor(bitmap *pWrappedOsFramebuf,
 
     // This draws all the undo state indices on the screen, marks the head index with an H, and
     //      marks the current index with an arrow
-#if 0
+#if 1
     X = 30.0f;
     Y = pWrappedOsFramebuf->Height - 30.0f;
     char Temp[gNullStringLen];

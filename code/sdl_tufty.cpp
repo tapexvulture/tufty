@@ -909,7 +909,15 @@ main(int ArgCount, char **Args)
 
         SDLGetMouseFramebufPosition(pRenderer, &pNewInput->Mouse);
         
-        if (gPause == false && Game.fpUpdateAndRender) {
+        if (gPause == false) {
+            pNewInput->dtForFrame = TargetSecondsPerFrame;
+            pNewInput->CpuTimerReading = ReadCpuTimer();
+            pgCurrentInput = pNewInput;
+
+            if (Game.fpUpdateAndRender) {
+                Game.fpUpdateAndRender(&GameMemory, pNewInput, &Framebuf);
+            }
+
             if (pAudioStream && Game.fpGetSoundSamples) {
                 int QueuedBytes = SDL_GetAudioStreamQueued(pAudioStream);
                 int QueuedSamples = QueuedBytes / BytesPerSample;
@@ -925,12 +933,6 @@ main(int ArgCount, char **Args)
                     SDL_PutAudioStreamData(pAudioStream, pSamples, BytesToWrite);
                 }
             }
-            pNewInput->dtForFrame = TargetSecondsPerFrame;
-            pNewInput->CpuTimerReading = ReadCpuTimer();
-
-            pgCurrentInput = pNewInput;
-
-            Game.fpUpdateAndRender(&GameMemory, pNewInput, &Framebuf);
 
             if (gDialogWasOpen) {
                 // This frame lasted as long as the dialog was open, so

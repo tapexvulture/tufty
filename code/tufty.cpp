@@ -417,8 +417,6 @@ extern "C" GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
     /************************* @MainBegin **************************/
 
-
-
     PrepForNewFrame(pTransArena, pGameState, pInput);
     // Bitmap reloading notes:
     //      We have the following objectives:

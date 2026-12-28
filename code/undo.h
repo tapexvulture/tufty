@@ -88,8 +88,8 @@ static b32
 IsRedoStepValid(undo_state *pUndoState, int ProspectiveStep)
 {
     undo_step **ppCheck = ReadUndoStep(pUndoState, ProspectiveStep);
-    if (*ppCheck == nullptr || 
-        ProspectiveStep == (pUndoState->HeadIdx)+1 ) {
+    if (*ppCheck == nullptr 
+        || pUndoState->CurrIdx == pUndoState->HeadIdx) { 
             return false;
     }
     else {
