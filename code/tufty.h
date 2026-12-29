@@ -489,28 +489,11 @@ struct saved_project
 
 
 static void
-ParseBitmapHeader(bitmap *Bitmap)
-{
-    bitmap_header *Header = (bitmap_header *)Bitmap->Buffer.Data;
-    assert(Header->BitsPerPixel == 32);
-    assert(Header->Height != 0);
-    if (Header->Height > 0) {
-        Bitmap->Pixels = Bitmap->Buffer.Data + Header->DataOffset + ((Header->Height - 1) * (Header->Width * BPP));
-        Bitmap->Pitch = -(Header->Width * BPP);
-        Bitmap->Height = Header->Height;
-    }
-    else {
-        Bitmap->Pixels = Bitmap->Buffer.Data + Header->DataOffset;
-        Bitmap->Pitch = Header->Width * BPP;
-        Bitmap->Height = -Header->Height;
-    }
-    Bitmap->Width = Header->Width;
-}
-
-static void
-ParseBitmapHeader_(bitmap *pBitmap)
+ParseBitmapHeader(bitmap *pBitmap)
 {
     bitmap_header *pHeader = (bitmap_header *)pBitmap->Buffer.Data;
+    Assert(pHeader->BitsPerPixel == 32);
+    Assert(pHeader->Height > 0);
     pBitmap->Pixels = pBitmap->Buffer.Data + pHeader->DataOffset;
     pBitmap->Pitch = pHeader->Width * BPP;
     pBitmap->Height = pHeader->Height;

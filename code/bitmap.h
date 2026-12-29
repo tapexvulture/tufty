@@ -56,7 +56,7 @@ ActuallyLoadBitmap(meta_bitmap *pIt)
     Assert(pIt->IsPresent());
     fpReadFileInto(pIt->FilePath, (u32)pIt->Bitmap.Buffer.Size, pIt->Bitmap.Buffer.Data);
     bitmap *pBmp = &pIt->Bitmap;
-    ParseBitmapHeader_(pBmp);
+    ParseBitmapHeader(pBmp);
     for (int Y = 0; Y < (int)((f32)pBmp->Height * 0.5f); ++Y) {
         for (int X = 0; X < (int)pBmp->Width; ++X) {
             u32 *Higher = (u32 *)(pBmp->Pixels + Y * pBmp->Pitch + X * BPP);
